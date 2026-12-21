@@ -8,6 +8,7 @@ let package = Package(
     platforms: [.macOS(.v14)],
     products: [
         .library(name: "PixCodecs", targets: ["PixCodecs"]),
+        .library(name: "PixWorkflow", targets: ["PixWorkflow"]),
     ],
     targets: [
         // MozJPEG, libwebp, libwebp2, libavif (+aom, dav1d), libjxl, libimagequant, and the
@@ -29,6 +30,15 @@ let package = Package(
         .target(
             name: "PixCodecs",
             dependencies: ["CPixCodecs"]
+        ),
+        // Presets, naming, output paths and the encode pipeline: no UI, fully tested.
+        .target(
+            name: "PixWorkflow",
+            dependencies: ["PixCodecs"]
+        ),
+        .testTarget(
+            name: "PixWorkflowTests",
+            dependencies: ["PixWorkflow"]
         ),
         .testTarget(
             name: "PixCodecsTests",
