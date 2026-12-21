@@ -1,9 +1,11 @@
 import PixCodecs
+import PixWorkflow
 import SwiftUI
 
 /// Right-hand panel: resize, palette, encoder options and target size.
 struct InspectorView: View {
     @Bindable var model: EditorModel
+    @Bindable var presets: PresetStore
 
     var body: some View {
         ScrollView {
@@ -31,6 +33,8 @@ struct InspectorView: View {
 
     private var codecHeader: some View {
         VStack(alignment: .leading, spacing: 8) {
+            PresetBar(model: model, store: presets)
+                .padding(.bottom, 6)
             Text("COMPRESS")
                 .font(.system(size: 10.5, weight: .semibold))
                 .tracking(0.7)

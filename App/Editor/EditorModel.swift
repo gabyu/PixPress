@@ -1,6 +1,7 @@
 import AppKit
 import Observation
 import PixCodecs
+import PixWorkflow
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -142,7 +143,7 @@ final class EditorModel {
         targetMessage = nil
         fitTask = Task {
             let outcome = await Task.detached(priority: .userInitiated) {
-                Result { try Processing.fitToSize(source.rgba, settings: settings, targetBytes: target) }
+                Result { try Processing.run(source.rgba, settings: settings, targetBytes: target) }
             }.value
             if Task.isCancelled { return }
             isFittingSize = false
@@ -153,24 +154,89 @@ final class EditorModel {
                 applyingFit = true
                 self.settings = fit.settings
                 applyingFit = false
-                result = fit.result
+                result = fit
                 let q = fit.settings.encoder.quality ?? 0
-                targetMessage = fit.fits
-                    ? "Quality \(q) fits: \(Format.bytes(fit.result.data.count))."
-                    : "Even quality \(q) is \(Format.bytes(fit.result.data.count)). Try resizing."
+                targetMessage = fit.fitsTarget
+                    ? "Quality \(q) fits: \(Format.bytes(fit.data.count))."
+                    : "Even quality \(q) is \(Format.bytes(fit.data.count)). Try resizing."
             case .failure(let error):
                 errorMessage = String(describing: error)
             }
         }
     }
 
-    // MARK: Export
+    // MARK: Presets
 
-    var suggestedFileName: String {
-        let base = (source?.name as NSString?)?.deletingPathExtension ?? "image"
-        return "\(base).\(codec.fileExtension)"
+    /// The preset last applied or saved; `isModified` tells whether settings drifted from it.
+    private(set) var activePreset: Preset?
+
+    var isModified: Bool {
+        guard let activePreset else { return false }
+        return activePreset.settings != settings
     }
 
+    func apply(_ preset: Preset) {
+        activePreset = preset
+        var s = preset.settings
+        // Exact-size presets made on another image: keep the numbers, they are what was saved.
+        if !s.resize.enabled, let source {
+            s.resize.width = source.width
+            s.resize.height = source.height
+        }
+        settings = s
+        if let kb = preset.targetSizeKB {
+            targetSizeKB = kb
+            fitToTargetSize()
+        }
+    }
+
+    func markSaved(as preset: Preset) { activePreset = preset }
+    func clearActivePreset() { activePreset = nil }
+
+    // MARK: Export
+
+    /// Set by the app: where output files go and how they are named.
+    @ObservationIgnored var outputSettings: () -> OutputSettings = { OutputSettings() }
+    private(set) var lastExport: URL?
+    var exportMessage: String?
+
+    var suggestedFileName: String {
+        guard let source, let result else { return "image.\(codec.fileExtension)" }
+        return FileNamer.fileName(template: outputSettings().template, context: namingContext(source, result))
+    }
+
+    private func namingContext(_ source: SourceImage, _ result: EncodeResult) -> NamingContext {
+        NamingContext(
+            originalName: (source.name as NSString).deletingPathExtension,
+            originalExtension: (source.name as NSString).pathExtension.lowercased(),
+            codec: result.settings.encoder.codec,
+            presetName: isModified ? nil : activePreset?.name,
+            width: result.width, height: result.height,
+            quality: result.settings.encoder.quality)
+    }
+
+    /// ⌘S: write to the output folder with the naming template, no dialog.
+    func export() {
+        guard let source, let result else { return }
+        let output = outputSettings()
+        let name = FileNamer.fileName(template: output.template, context: namingContext(source, result))
+        switch FileNamer.resolve(source: source.url, settings: output, fileName: name) {
+        case .skip(let url):
+            exportMessage = "Skipped: \(url.lastPathComponent) already exists."
+        case .write(let url):
+            do {
+                try FileManager.default.createDirectory(at: url.deletingLastPathComponent(),
+                                                        withIntermediateDirectories: true)
+                try result.data.write(to: url, options: .atomic)
+                lastExport = url
+                exportMessage = "Saved \(url.lastPathComponent) · \(Format.bytes(result.data.count))"
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    /// ⇧⌘S: choose the name and place.
     func showExportPanel() {
         guard let result else { return }
         let panel = NSSavePanel()
@@ -180,13 +246,21 @@ final class EditorModel {
         }
         panel.allowsOtherFileTypes = true
         panel.canCreateDirectories = true
-        if let dir = source?.url?.deletingLastPathComponent() { panel.directoryURL = dir }
+        if let source {
+            panel.directoryURL = FileNamer.outputFolder(for: source.url, settings: outputSettings())
+        }
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
             try result.data.write(to: url, options: .atomic)
+            lastExport = url
+            exportMessage = "Saved \(url.lastPathComponent) · \(Format.bytes(result.data.count))"
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+
+    func revealLastExport() {
+        if let lastExport { NSWorkspace.shared.activateFileViewerSelecting([lastExport]) }
     }
 
     // MARK: Zoom

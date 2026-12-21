@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 /// The main window: compare canvas on the left, inspector on the right, status bar below.
 struct EditorView: View {
     @Bindable var model: EditorModel
+    @Bindable var presets: PresetStore
     @State private var dropTargeted = false
 
     var body: some View {
@@ -35,13 +36,12 @@ struct EditorView: View {
                 StatusBar(model: model)
             }
             Rectangle().fill(Color.black.opacity(0.6)).frame(width: 1)
-            InspectorView(model: model)
+            InspectorView(model: model, presets: presets)
                 .frame(width: 300)
         }
         .background(Theme.canvas)
         .toolbar { toolbar }
         .navigationTitle(model.source?.name ?? "PixPress")
-        .onOpenURL { model.open($0) }
         .alert("Something went wrong", isPresented: Binding(
             get: { model.errorMessage != nil && model.source == nil },
             set: { if !$0 { model.errorMessage = nil } })
@@ -67,10 +67,10 @@ struct EditorView: View {
                 Button { model.zoom(by: 1.25) } label: { Label("Zoom in", systemImage: "plus.magnifyingglass") }
             }
             .disabled(model.source == nil)
-            Button(action: model.showExportPanel) {
+            Button(action: model.export) {
                 Label("Export", systemImage: "square.and.arrow.down")
             }
-            .help("Save the encoded image (⌘S)")
+            .help("Save to the output folder (⌘S). Export As… is ⇧⌘S.")
             .disabled(model.result == nil)
         }
     }
@@ -108,6 +108,20 @@ private struct StatusBar: View {
                 Text("\(source.formatName) · \(source.width)×\(source.height) · \(Format.bytes(source.fileSize))")
                     .foregroundStyle(Theme.textSecondary)
                 Spacer()
+                if let message = model.exportMessage {
+                    Button {
+                        model.revealLastExport()
+                    } label: {
+                        Label(message, systemImage: "checkmark.circle.fill")
+                            .foregroundStyle(Theme.ok)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Reveal in Finder")
+                    .task(id: message) {
+                        try? await Task.sleep(for: .seconds(6))
+                        if model.exportMessage == message { model.exportMessage = nil }
+                    }
+                }
                 if model.isEncoding {
                     ProgressView().controlSize(.mini)
                     Text("Encoding…").foregroundStyle(Theme.textSecondary)
