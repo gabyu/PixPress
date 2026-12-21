@@ -1,0 +1,182 @@
+// PixCodecs C shim: one small, uniform API over the native codec libraries.
+// Every encoder takes 8-bit RGBA pixels (row stride = width * 4) and returns a
+// malloc'd buffer; every decoder returns malloc'd RGBA pixels. Release them with
+// pix_buffer_free / pix_image_free. Functions return 0 on success.
+//
+// Option structs mirror Squoosh's encoder options (codecs/*/enc/*_enc.cpp in
+// GoogleChromeLabs/squoosh) so presets map one to one.
+#ifndef PIXCODECS_H
+#define PIXCODECS_H
+
+#include <stddef.h>
+#include <stdint.h>
+#include <stdbool.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct {
+  uint8_t *data;
+  size_t size;
+} pix_buffer;
+
+typedef struct {
+  uint8_t *rgba;
+  int width;
+  int height;
+} pix_image;
+
+void pix_buffer_free(pix_buffer *buffer);
+void pix_image_free(pix_image *image);
+
+enum {
+  PIX_OK = 0,
+  PIX_ERR_ARGS = -1,
+  PIX_ERR_MEMORY = -2,
+  PIX_ERR_CODEC = -3,
+};
+
+// ------------------------------------------------------------------ MozJPEG
+
+typedef struct {
+  int quality;                 // 0-100
+  bool baseline;
+  bool arithmetic;
+  bool progressive;
+  bool optimize_coding;
+  int smoothing;               // 0-100
+  int color_space;             // 1 grayscale, 2 RGB, 3 YCbCr
+  int quant_table;             // 0-8, mozjpeg base quant table index
+  bool trellis_multipass;
+  bool trellis_opt_zero;
+  bool trellis_opt_table;
+  int trellis_loops;           // 1-50
+  bool auto_subsample;
+  int chroma_subsample;        // 1-4
+  bool separate_chroma_quality;
+  int chroma_quality;          // 0-100
+} pix_mozjpeg_options;
+
+void pix_mozjpeg_default_options(pix_mozjpeg_options *options);
+int pix_mozjpeg_encode(const uint8_t *rgba, int width, int height,
+                       const pix_mozjpeg_options *options, pix_buffer *out);
+int pix_jpeg_decode(const uint8_t *data, size_t size, pix_image *out);
+const char *pix_mozjpeg_version(void);
+
+// ------------------------------------------------------------------ WebP
+
+typedef struct {
+  float quality;               // 0-100
+  int method;                  // 0-6 effort
+  int sns_strength;            // 0-100
+  int filter_strength;         // 0-100
+  int filter_sharpness;        // 0-7
+  int filter_type;             // 0 simple, 1 strong
+  int partitions;              // 0-3
+  int segments;                // 1-4
+  int pass;                    // 1-10
+  int preprocessing;           // 0-2
+  bool autofilter;
+  int partition_limit;         // 0-100
+  int alpha_compression;       // 0-1
+  int alpha_filtering;         // 0-2
+  int alpha_quality;           // 0-100
+  bool lossless;
+  bool exact;
+  int image_hint;              // 0 default, 1 picture, 2 photo, 3 graph
+  int target_size;             // bytes, 0 = off
+  float target_psnr;           // 0 = off
+  int near_lossless;           // 0-100, 100 = off
+  bool use_sharp_yuv;
+} pix_webp_options;
+
+void pix_webp_default_options(pix_webp_options *options);
+int pix_webp_encode(const uint8_t *rgba, int width, int height,
+                    const pix_webp_options *options, pix_buffer *out);
+int pix_webp_decode(const uint8_t *data, size_t size, pix_image *out);
+int pix_webp_version(void);    // 0xMMmmpp
+
+// ------------------------------------------------------------------ AVIF
+
+typedef enum {
+  PIX_AVIF_SUBSAMPLE_400 = 0,
+  PIX_AVIF_SUBSAMPLE_420 = 1,
+  PIX_AVIF_SUBSAMPLE_422 = 2,
+  PIX_AVIF_SUBSAMPLE_444 = 3,
+} pix_avif_subsample;
+
+typedef enum {
+  PIX_AVIF_TUNE_AUTO = 0,
+  PIX_AVIF_TUNE_PSNR = 1,
+  PIX_AVIF_TUNE_SSIM = 2,
+} pix_avif_tune;
+
+typedef struct {
+  int quality;                 // 0-100
+  int quality_alpha;           // 0-100, -1 = same as quality
+  int denoise_level;           // 0-50
+  int tile_rows_log2;          // 0-6
+  int tile_cols_log2;          // 0-6
+  int speed;                   // 0 (slowest) - 10 (fastest)
+  pix_avif_subsample subsample;
+  bool chroma_delta_q;
+  int sharpness;               // 0-7
+  pix_avif_tune tune;
+  bool enable_sharp_yuv;
+  bool lossless;
+  int max_threads;             // 0 = all cores
+} pix_avif_options;
+
+void pix_avif_default_options(pix_avif_options *options);
+int pix_avif_encode(const uint8_t *rgba, int width, int height,
+                    const pix_avif_options *options, pix_buffer *out);
+int pix_avif_decode(const uint8_t *data, size_t size, pix_image *out);
+const char *pix_avif_version(void);
+
+// ------------------------------------------------------------------ JPEG XL
+
+typedef struct {
+  int effort;                  // 1-9 (Squoosh "speed")
+  float quality;               // 0-100, 100 = lossless
+  bool progressive;
+  int epf;                     // -1 auto, 0-3
+  bool lossy_palette;
+  int decoding_speed_tier;     // 0-4
+  float photon_noise_iso;      // 0 = off
+  bool lossy_modular;
+} pix_jxl_options;
+
+void pix_jxl_default_options(pix_jxl_options *options);
+int pix_jxl_encode(const uint8_t *rgba, int width, int height,
+                   const pix_jxl_options *options, pix_buffer *out);
+int pix_jxl_decode(const uint8_t *data, size_t size, pix_image *out);
+uint32_t pix_jxl_version(void); // MMMmmmppp
+
+// ------------------------------------------------------------------ OxiPNG (Rust)
+
+int pix_oxipng_encode_rgba(const uint8_t *rgba, uint32_t width, uint32_t height,
+                           uint8_t level, bool interlace, uint8_t **out, size_t *out_len);
+int pix_oxipng_optimize_png(const uint8_t *png, size_t png_len, uint8_t level,
+                            bool interlace, uint8_t **out, size_t *out_len);
+int pix_oxipng_encode(const uint8_t *rgba, int width, int height, int level,
+                      bool interlace, pix_buffer *out);
+
+// ------------------------------------------------------------------ QOI
+
+int pix_qoi_encode(const uint8_t *rgba, int width, int height, pix_buffer *out);
+int pix_qoi_decode(const uint8_t *data, size_t size, pix_image *out);
+
+// ------------------------------------------------------------------ libimagequant
+
+// Squoosh's "Reduce palette" step: quantize to `colors` (2-256) with Floyd-Steinberg
+// dithering `dither` (0-1), written back as RGBA into `out_rgba` (width*height*4 bytes).
+int pix_imagequant_reduce(const uint8_t *rgba, int width, int height, int colors,
+                          float dither, uint8_t *out_rgba);
+const char *pix_imagequant_version(void);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif
