@@ -15,3 +15,14 @@
 - Fit-to-size search lives in the package (`QualitySearch`) so it is unit tested.
 - Opening files from Finder needed `.onOpenURL`: the app delegate's open callback is not called
   for a SwiftUI `Window` scene.
+
+## 2026-12-21: missing parts, then step 3 (workflow)
+- WebP v2 (libwebp2, pinned commit, C++20 shim). Squoosh's resize via the Rust `resize` crate
+  (triangle, Catmull-Rom, Mitchell, Lanczos3, premultiply, linear RGB) and hqx (Squoosh's source).
+  The Rust crate is now `native/pix-rust` (one staticlib for all Rust code).
+- Zoom toward the pointer (scroll with ⌘/⌥ and pinch).
+- New `PixWorkflow` library in the package: ProcessSettings, Pipeline, PresetLibrary, FileNamer.
+- Presets (JSON in Application Support, starter set on first launch), Settings window (output
+  location, template with tokens, conflicts), ⌘S export to output folder, batch queue (Table,
+  concurrency, per-file status), app test target running the batch on real files.
+- Could not drive the UI this round: the screen-access card timed out. Logic is covered by tests.

@@ -7,9 +7,9 @@ to a fast, native SwiftUI app with a pro dark interface, and adds the batch tool
 desktop app should have: presets, watch folders, a default output folder and
 file renaming templates.
 
-> **Status (2026-12-21): step 2, editor.** Open or drop an image, pick a codec, tune every
-> Squoosh option, and compare the result live in a split view with zoom and pan. Target file
-> size and export work. Presets, output folder, renaming, batch and watch folders come next.
+> **Status (2026-12-21): step 3, workflow.** Editor with split compare and every Squoosh
+> option (including WebP v2 and Squoosh's resize filters), presets, output folder, renaming
+> templates and a batch queue. Watch folders, the app icon and signed releases come next.
 
 ![PixPress editor](docs/step2-editor.jpg)
 
@@ -27,7 +27,7 @@ file renaming templates.
 - **Default output folder** that you choose once.
 - **Renaming templates** for output files (for example `{name}-{codec}-{width}w`),
   with overwrite / skip / auto-number rules.
-- **Watch folders**: pick folders, assign a preset to each, and new images are
+- **Watch folders** (next): pick folders, assign a preset to each, and new images are
   optimized automatically.
 - **Batch queue** for many files at once, with per-file results.
 - **Pro dark UI** in the spirit of Adobe and Meta's creative tools, and a friendly,
@@ -54,7 +54,14 @@ Or open `PixPress.xcodeproj` in Xcode after `xcodegen generate` and press Run.
 - Drag the round handle to move the split. Drag the image to pan, scroll to pan,
   ⌘- or ⌥-scroll or pinch to zoom. ⌘0 fits, ⌘1 is 100%, ⌘+ / ⌘- zoom.
 - Target size: type a size in KB and press Fit; PixPress finds the highest quality under it.
-- Export with ⌘S. The Codec Check window is in the Help menu.
+- Export with ⌘S: saved to the output folder with your file-name template (Settings, ⌘,).
+  ⇧⌘S asks where to save. The Codec Check window is in the Help menu.
+- Presets: the menu at the top of the inspector applies a preset; the ⋯ button saves the
+  current setup as a new preset, updates or reverts the active one, or opens Manage Presets (⇧⌘P).
+  A dot means the settings changed since the preset was applied.
+- Batch (⌥⌘2): drop files or folders, pick a preset or the editor's settings, press Start (⌘↩).
+- File names: tokens `{name} {ext} {codec} {preset} {width} {height} {quality} {date} {time} {n}`.
+  PixPress never overwrites the original image.
 
 ## Layout
 
@@ -64,8 +71,12 @@ Or open `PixPress.xcodeproj` in Xcode after `xcodegen generate` and press Run.
 | `App/Editor/` | Editor window: model, split compare canvas, status bar |
 | `App/Inspector/` | Right panel and the per-codec option panels |
 | `App/Components/` | Theme, shared controls, codec check window |
+| `App/Workflow/` | Presets store and manager, settings window, app settings |
+| `App/Batch/` | Batch queue model and view |
+| `Packages/PixCodecs/Sources/PixWorkflow/` | Presets, file naming, output paths, encode pipeline (no UI, tested) |
+| `Tests/PixPressTests/` | App tests: batch processing on disk |
 | `Packages/PixCodecs/` | Swift package: C shim + Swift API over the codecs |
-| `native/oxipng-ffi/` | Rust crate exposing OxiPNG through a C ABI |
+| `native/pix-rust/` | Rust crate exposing OxiPNG, resize and hqx through a C ABI |
 | `scripts/build-codecs.sh` | Builds all codecs into `Packages/PixCodecs/Artifacts/PixCodecsNative.xcframework` |
 | `scripts/codec-versions.sh` | Pinned codec versions |
 | `project.yml` | XcodeGen spec (the `.xcodeproj` is generated) |
@@ -74,13 +85,10 @@ Or open `PixPress.xcodeproj` in Xcode after `xcodegen generate` and press Run.
 
 1. **Foundation** (done): repo, codec build, PixCodecs package, codec check window.
 2. **Editor** (done): open/drop an image, codec picker with full option panels, resize, reduce palette, live preview, split compare, target size, export.
-3. **Workflow**: presets, default output folder, renaming templates, batch queue.
+3. **Workflow** (done): presets (save, update, revert, group, reorder, duplicate, import/export), output folder, renaming templates, conflict rules, batch queue.
 4. **Automation and polish**: watch folders, app icon, About window with licenses, signing and notarized releases.
 
-TODO:
-- WebP v2 (libwebp2) encoder, once it builds cleanly as a static library.
-- Resize parity: Squoosh's extra methods (Mitchell, Catmull-Rom, hqx, vector) and linear-RGB resizing.
-- Keyboard and trackpad: zoom toward the pointer.
+Not planned: Squoosh's "vector" resize method only applies to SVG sources, which PixPress does not open.
 
 ## License
 

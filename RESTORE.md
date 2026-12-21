@@ -37,9 +37,10 @@ None today. Later: Apple Developer ID certificate (keychain) and a notarytool ke
 profile, both re-created from the Apple Developer account.
 
 ## Outside the folder
-Nothing yet. Watch-folder settings and presets will live in the app's preferences
-(`~/Library/Preferences/com.gabyu.PixPress.plist` and `~/Library/Application Support/PixPress/`);
-this file will say how to back them up once they exist.
+- Presets: `~/Library/Application Support/PixPress/presets.json` (also exportable from
+  Manage Presets as a `.pixpresets` file). Back this up to keep your presets.
+- Preferences (output folder, file-name template, batch settings):
+  `~/Library/Preferences/com.gabyu.PixPress.plist`.
 
 ## Local-only files (not in git, rebuildable)
 - `build/codecs/` (codec sources and builds), `Packages/PixCodecs/Artifacts/` (xcframework),

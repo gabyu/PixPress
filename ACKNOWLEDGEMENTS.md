@@ -13,7 +13,7 @@ the full license texts ship in each project's repository at the pinned version.
 
 ## Codec libraries (statically linked)
 
-Versions are pinned in `scripts/codec-versions.sh` and `native/oxipng-ffi/Cargo.toml`.
+Versions are pinned in `scripts/codec-versions.sh` and `native/pix-rust/Cargo.toml`.
 
 | Library | Version | License |
 |---|---|---|
@@ -26,9 +26,12 @@ Versions are pinned in `scripts/codec-versions.sh` and `native/oxipng-ffi/Cargo.
 | ↳ [Brotli](https://github.com/google/brotli) (bundled by libjxl) | libjxl pin | MIT |
 | ↳ [Highway](https://github.com/google/highway) (bundled by libjxl) | libjxl pin | Apache-2.0 or BSD-3-Clause |
 | ↳ [skcms](https://skia.googlesource.com/skcms) (bundled by libjxl) | libjxl pin | BSD-3-Clause |
+| [libwebp2](https://chromium.googlesource.com/codecs/libwebp2) (WebP v2, experimental) | commit e6df9b0 | Apache-2.0 |
 | [libimagequant](https://github.com/ImageOptim/libimagequant) | 2.18.0 | GPL-3.0-or-later (why PixPress is GPLv3) |
 | [OxiPNG](https://github.com/oxipng/oxipng) | 10.2.1 | MIT |
 | ↳ [libdeflate](https://github.com/ebiggers/libdeflate) via libdeflater | crate pin | MIT |
+| [resize](https://github.com/PistonDevelopers/resize) (Squoosh's resize filters) | 0.8.9 | MIT |
+| [hqx](https://github.com/CryZe/wasmboy-rs) by Christopher Serr (pixel-art scaling) | tag v0.1.3 (Squoosh's) | MIT or Apache-2.0 |
 | ↳ [Zopfli](https://github.com/zopfli-rs/zopfli) | crate pin | Apache-2.0 |
 | ↳ other Rust crates (rayon, indexmap, rgb, …) | `Cargo.lock` | MIT and/or Apache-2.0 |
 | [QOI](https://github.com/phoboslab/qoi) by Dominic Szablewski | commit 8d35d93 (Squoosh's pin) | MIT, vendored as `qoi.h` |
