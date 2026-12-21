@@ -22,6 +22,9 @@ targets:
       - path: App
     dependencies:
       - package: PixCodecs
+        product: PixCodecs
+      - package: PixCodecs
+        product: PixWorkflow
     info:
       path: App/Info.plist
       properties:
@@ -48,4 +51,20 @@ targets:
         CODE_SIGN_ENTITLEMENTS: App/PixPress.entitlements
         ARCHS: "$(ARCHS_STANDARD)"
     scheme:
-      testTargets: []
+      testTargets: [PixPressTests]
+  PixPressTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: Tests/PixPressTests
+    dependencies:
+      - target: PixPress
+      - package: PixCodecs
+        product: PixWorkflow
+      - package: PixCodecs
+        product: PixCodecs
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        BUNDLE_LOADER: "$(TEST_HOST)"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/PixPress.app/Contents/MacOS/PixPress"
