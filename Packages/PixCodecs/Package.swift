@@ -10,7 +10,8 @@ let package = Package(
         .library(name: "PixCodecs", targets: ["PixCodecs"]),
     ],
     targets: [
-        // MozJPEG, libwebp, libavif (+aom, dav1d), libjxl, libimagequant, oxipng,
+        // MozJPEG, libwebp, libwebp2, libavif (+aom, dav1d), libjxl, libimagequant, and the
+        // Rust crate (oxipng, resize, hqx),
         // merged into one universal static library by scripts/build-codecs.sh.
         .binaryTarget(
             name: "PixCodecsNative",
@@ -19,6 +20,7 @@ let package = Package(
         .target(
             name: "CPixCodecs",
             dependencies: ["PixCodecsNative"],
+            cxxSettings: [.headerSearchPath("include")],
             linkerSettings: [
                 .linkedLibrary("c++"),   // libjxl, libaom are C++
                 .linkedLibrary("iconv"), // Rust std
@@ -32,5 +34,6 @@ let package = Package(
             name: "PixCodecsTests",
             dependencies: ["PixCodecs"]
         ),
-    ]
+    ],
+    cxxLanguageStandard: .cxx20  // libwebp2's headers need C++20
 )

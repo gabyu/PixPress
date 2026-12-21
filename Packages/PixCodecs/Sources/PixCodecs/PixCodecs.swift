@@ -20,6 +20,8 @@ public enum PixCodecError: Error, Equatable, CustomStringConvertible {
     case outOfMemory
     case codecFailed(ImageCodec)
     case decodeUnsupported(ImageCodec)
+    case resizeFailed
+    case paletteFailed
 
     init(code: Int32, codec: ImageCodec) {
         switch code {
@@ -35,6 +37,8 @@ public enum PixCodecError: Error, Equatable, CustomStringConvertible {
         case .outOfMemory: "Out of memory"
         case .codecFailed(let codec): "\(codec.displayName) failed"
         case .decodeUnsupported(let codec): "\(codec.displayName) cannot decode"
+        case .resizeFailed: "Resize failed"
+        case .paletteFailed: "Palette reduction failed"
         }
     }
 }
@@ -45,6 +49,7 @@ public enum ImageCodec: String, CaseIterable, Sendable, Identifiable, Codable {
     case webp
     case avif
     case jxl
+    case wp2
     case oxipng
     case qoi
 
@@ -56,6 +61,7 @@ public enum ImageCodec: String, CaseIterable, Sendable, Identifiable, Codable {
         case .webp: "WebP"
         case .avif: "AVIF"
         case .jxl: "JPEG XL"
+        case .wp2: "WebP v2"
         case .oxipng: "OxiPNG"
         case .qoi: "QOI"
         }
@@ -67,6 +73,7 @@ public enum ImageCodec: String, CaseIterable, Sendable, Identifiable, Codable {
         case .webp: "webp"
         case .avif: "avif"
         case .jxl: "jxl"
+        case .wp2: "wp2"
         case .oxipng: "png"
         case .qoi: "qoi"
         }
@@ -85,6 +92,8 @@ public enum ImageCodec: String, CaseIterable, Sendable, Identifiable, Codable {
         case .jxl:
             let v = Int(pix_jxl_version())
             return "libjxl \(v / 1_000_000).\((v / 1_000) % 1_000).\(v % 1_000)"
+        case .wp2:
+            return "libwebp2 (experimental)"
         case .oxipng:
             return "oxipng 10.2.1"
         case .qoi:
@@ -223,6 +232,31 @@ public struct JXLOptions: Sendable, Equatable, Codable {
     }
 }
 
+/// WebP v2 (experimental upstream; files may not open in future versions).
+public struct WP2Options: Sendable, Equatable, Codable {
+    public enum UVMode: Int32, Sendable, Codable { case adapt = 0, yuv420 = 1, yuv444 = 2, auto = 3 }
+    public enum ColorSpace: Int32, Sendable, Codable { case ycocg = 0, ycbcr = 1, custom = 2, yiq = 3 }
+
+    public var quality: Float = 75
+    public var alphaQuality: Float = 75
+    public var effort = 5
+    public var pass = 1
+    public var uvMode = UVMode.auto
+    public var sns: Float = 50
+    public var colorSpace = ColorSpace.ycocg
+    public var errorDiffusion = 0
+    public var useRandomMatrix = false
+
+    public init() {}
+
+    var c: pix_wp2_options {
+        pix_wp2_options(
+            quality: quality, alpha_quality: alphaQuality, effort: Int32(effort), pass: Int32(pass),
+            uv_mode: uvMode.rawValue, sns: sns, csp_type: colorSpace.rawValue,
+            error_diffusion: Int32(errorDiffusion), use_random_matrix: useRandomMatrix)
+    }
+}
+
 public struct OxiPNGOptions: Sendable, Equatable, Codable {
     public var level = 2          // 0-6, Squoosh "effort"
     public var interlace = false
@@ -242,6 +276,7 @@ public enum EncoderSettings: Sendable, Equatable, Codable {
     case webp(WebPOptions)
     case avif(AVIFOptions)
     case jxl(JXLOptions)
+    case wp2(WP2Options)
     case oxipng(OxiPNGOptions)
     case qoi
 
@@ -251,6 +286,7 @@ public enum EncoderSettings: Sendable, Equatable, Codable {
         case .webp: .webp
         case .avif: .avif
         case .jxl: .jxl
+        case .wp2: .wp2
         case .oxipng: .oxipng
         case .qoi: .qoi
         }
@@ -262,6 +298,7 @@ public enum EncoderSettings: Sendable, Equatable, Codable {
         case .webp: .webp(.init())
         case .avif: .avif(.init())
         case .jxl: .jxl(.init())
+        case .wp2: .wp2(.init())
         case .oxipng: .oxipng(.init())
         case .qoi: .qoi
         }
@@ -291,6 +328,9 @@ public enum PixCodecs {
             case .jxl(let o):
                 var c = o.c
                 rc = pix_jxl_encode(rgba, w, h, &c, &out)
+            case .wp2(let o):
+                var c = o.c
+                rc = pix_wp2_encode(rgba, w, h, &c, &out)
             case .oxipng(let o):
                 rc = pix_oxipng_encode(rgba, w, h, Int32(o.level), o.interlace, &out)
             case .qoi:
@@ -317,6 +357,7 @@ public enum PixCodecs {
             case .avif: rc = pix_avif_decode(bytes, data.count, &img)
             case .jxl: rc = pix_jxl_decode(bytes, data.count, &img)
             case .qoi: rc = pix_qoi_decode(bytes, data.count, &img)
+            case .wp2: rc = pix_wp2_decode(bytes, data.count, &img)
             case .oxipng: throw PixCodecError.decodeUnsupported(codec)
             }
             guard rc == Int32(PIX_OK), let px = img.rgba else {
@@ -352,7 +393,7 @@ public enum PixCodecs {
                                       Int32(options.colors), options.dither, dst.baseAddress)
             }
         }
-        guard rc == Int32(PIX_OK) else { throw PixCodecError.codecFailed(.oxipng) }
+        guard rc == Int32(PIX_OK) else { throw PixCodecError.paletteFailed }
         return RGBAImage(width: image.width, height: image.height, pixels: result)
     }
 

@@ -162,6 +162,37 @@ int pix_oxipng_optimize_png(const uint8_t *png, size_t png_len, uint8_t level,
 int pix_oxipng_encode(const uint8_t *rgba, int width, int height, int level,
                       bool interlace, pix_buffer *out);
 
+// ------------------------------------------------------------------ WebP v2 (experimental)
+
+typedef struct {
+  float quality;               // 0-100 (100 = lossless)
+  float alpha_quality;         // 0-100
+  int effort;                  // 0-9
+  int pass;                    // 1-10
+  int uv_mode;                 // 0 adapt, 1 4:2:0, 2 4:4:4, 3 auto
+  float sns;                   // 0-100 spatial noise shaping
+  int csp_type;                // 0 YCoCg, 1 YCbCr, 2 custom, 3 YIQ
+  int error_diffusion;         // 0-100
+  bool use_random_matrix;
+} pix_wp2_options;
+
+void pix_wp2_default_options(pix_wp2_options *options);
+int pix_wp2_encode(const uint8_t *rgba, int width, int height,
+                   const pix_wp2_options *options, pix_buffer *out);
+int pix_wp2_decode(const uint8_t *data, size_t size, pix_image *out);
+
+// ------------------------------------------------------------------ Resize (Rust)
+
+// Squoosh's resize filters. method: 0 triangle, 1 Catmull-Rom, 2 Mitchell, 3 Lanczos3.
+// `dst` holds dst_w * dst_h * 4 bytes. Returns 0 on success.
+int pix_resize_rgba(const uint8_t *src, uint32_t src_w, uint32_t src_h, uint8_t *dst,
+                    uint32_t dst_w, uint32_t dst_h, uint32_t method, bool premultiply,
+                    bool linear);
+
+// hq2x/hq3x/hq4x pixel-art upscaling. `dst` holds (src_w*factor)*(src_h*factor)*4 bytes.
+int pix_hqx_rgba(const uint8_t *src, uint32_t src_w, uint32_t src_h, uint32_t factor,
+                 uint8_t *dst);
+
 // ------------------------------------------------------------------ QOI
 
 int pix_qoi_encode(const uint8_t *rgba, int width, int height, pix_buffer *out);

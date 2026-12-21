@@ -10,6 +10,7 @@ extension EncoderSettings {
             case .webp(let o): o.lossless ? nil : Int(o.quality.rounded())
             case .avif(let o): o.lossless ? nil : o.quality
             case .jxl(let o): o.quality >= 100 ? nil : Int(o.quality.rounded())
+            case .wp2(let o): o.quality >= 100 ? nil : Int(o.quality.rounded())
             case .oxipng, .qoi: nil
             }
         }
@@ -24,6 +25,7 @@ extension EncoderSettings {
         case .avif(var o) where !o.lossless: o.quality = q; return .avif(o)
         // JPEG XL treats 100 as lossless; keep the search lossy.
         case .jxl(var o) where o.quality < 100: o.quality = Float(min(q, 99)); return .jxl(o)
+        case .wp2(var o) where o.quality < 100: o.quality = Float(min(q, 99)); return .wp2(o)
         default: return self
         }
     }
