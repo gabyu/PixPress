@@ -355,7 +355,7 @@ static avifPixelFormat avif_format(pix_avif_subsample s) {
 static void avif_set_int_option(avifEncoder *enc, const char *key, int value) {
   char text[16];
   snprintf(text, sizeof(text), "%d", value);
-  avifEncoderSetCodecSpecificOption(enc, key, text);
+  (void)avifEncoderSetCodecSpecificOption(enc, key, text);
 }
 
 int pix_avif_encode(const uint8_t *rgba, int width, int height,
@@ -402,9 +402,9 @@ int pix_avif_encode(const uint8_t *rgba, int width, int height,
     enc->qualityAlpha = o->quality_alpha < 0 ? o->quality : o->quality_alpha;
     avif_set_int_option(enc, "sharpness", o->sharpness);
     if (o->denoise_level > 0) avif_set_int_option(enc, "color:denoise-noise-level", o->denoise_level);
-    if (o->chroma_delta_q) avifEncoderSetCodecSpecificOption(enc, "color:enable-chroma-deltaq", "1");
-    if (o->tune == PIX_AVIF_TUNE_PSNR) avifEncoderSetCodecSpecificOption(enc, "tune", "psnr");
-    if (o->tune == PIX_AVIF_TUNE_SSIM) avifEncoderSetCodecSpecificOption(enc, "tune", "ssim");
+    if (o->chroma_delta_q) (void)avifEncoderSetCodecSpecificOption(enc, "color:enable-chroma-deltaq", "1");
+    if (o->tune == PIX_AVIF_TUNE_PSNR) (void)avifEncoderSetCodecSpecificOption(enc, "tune", "psnr");
+    if (o->tune == PIX_AVIF_TUNE_SSIM) (void)avifEncoderSetCodecSpecificOption(enc, "tune", "ssim");
   }
 
   avifRWData output = AVIF_DATA_EMPTY;
