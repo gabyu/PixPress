@@ -163,7 +163,9 @@ build_libjxl() {
     fetch libjxl "$LIBJXL_REPO" "$LIBJXL_TAG"
     # Only the submodules the library needs (deps.sh would also pull the large testdata).
     git -C "$SRC/libjxl" submodule update --init --depth 1 --recommend-shallow \
-      third_party/brotli third_party/highway third_party/skcms
+      third_party/brotli third_party/highway
+    # skcms's mirror refuses shallow fetches of the pinned commit; it is small.
+    git -C "$SRC/libjxl" submodule update --init third_party/skcms
   fi
   cmake_build libjxl "$SRC/libjxl" "$arch" \
     -DBUILD_TESTING=OFF -DJPEGXL_STATIC=OFF \
