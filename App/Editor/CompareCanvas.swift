@@ -1,0 +1,199 @@
+import AppKit
+import PixCodecs
+import SwiftUI
+
+/// Side-by-side split view: original on the left, encoded result on the right,
+/// one shared zoom and pan, and a draggable divider.
+struct CompareCanvas: View {
+    @Bindable var model: EditorModel
+    let source: SourceImage
+
+    @State private var panStart: CGSize?
+    @State private var pinchStart: CGFloat?
+    @State private var scrollMonitor: Any?
+
+    var body: some View {
+        GeometryReader { geo in
+            let size = geo.size
+            let shown = CGSize(width: CGFloat(source.width) * model.zoom,
+                               height: CGFloat(source.height) * model.zoom)
+            let center = CGPoint(x: size.width / 2 + model.offset.width,
+                                 y: size.height / 2 + model.offset.height)
+            let splitX = (size.width * model.split).rounded()
+            let imageRect = CGRect(x: center.x - shown.width / 2, y: center.y - shown.height / 2,
+                                   width: shown.width, height: shown.height)
+            let visible = imageRect.intersection(CGRect(origin: .zero, size: size))
+
+            ZStack(alignment: .topLeading) {
+                Theme.canvas
+
+                if !visible.isNull, visible.width > 0, visible.height > 0 {
+                    Checkerboard()
+                        .frame(width: visible.width, height: visible.height)
+                        .position(x: visible.midX, y: visible.midY)
+                }
+
+                imageLayer(source.cgImage, shown: shown, center: center, canvas: size)
+                    .mask(alignment: .leading) { Rectangle().frame(width: splitX) }
+
+                if let preview = model.result?.preview {
+                    imageLayer(preview, shown: shown, center: center, canvas: size)
+                        .mask(alignment: .trailing) { Rectangle().frame(width: max(0, size.width - splitX)) }
+                }
+
+                sideLabels(width: size.width)
+
+                SplitHandle()
+                    .frame(width: 24, height: size.height)
+                    .position(x: splitX, y: size.height / 2)
+                    .gesture(
+                        DragGesture(minimumDistance: 0, coordinateSpace: .named("canvas"))
+                            .onChanged { model.split = min(max($0.location.x / size.width, 0), 1) }
+                    )
+                    .onHover { inside in
+                        if inside { NSCursor.resizeLeftRight.push() } else { NSCursor.pop() }
+                    }
+            }
+            .frame(width: size.width, height: size.height)
+            .clipped()
+            .contentShape(Rectangle())
+            .coordinateSpace(name: "canvas")
+            .gesture(panGesture)
+            .simultaneousGesture(magnifyGesture)
+            .onContinuousHover { phase in
+                if case .active = phase { model.pointerInCanvas = true } else { model.pointerInCanvas = false }
+            }
+            .onAppear { fit(in: size) }
+            .onChange(of: model.fitRequest) { fit(in: size) }
+        }
+        .onAppear(perform: installScrollMonitor)
+        .onDisappear(perform: removeScrollMonitor)
+    }
+
+    private func imageLayer(_ image: CGImage, shown: CGSize, center: CGPoint, canvas: CGSize) -> some View {
+        ZStack {
+            Image(decorative: image, scale: 1)
+                .resizable()
+                .interpolation(model.zoom >= 2 ? .none : .high)
+                .frame(width: shown.width, height: shown.height)
+                .position(center)
+        }
+        .frame(width: canvas.width, height: canvas.height)
+    }
+
+    private func sideLabels(width: CGFloat) -> some View {
+        HStack {
+            Pill(text: "Original")
+            Spacer()
+            Pill(text: model.codec.displayName, accent: true)
+        }
+        .padding(12)
+        .frame(width: width)
+        .allowsHitTesting(false)
+    }
+
+    private var panGesture: some Gesture {
+        DragGesture(minimumDistance: 1)
+            .onChanged { value in
+                if panStart == nil { panStart = model.offset }
+                model.offset = CGSize(width: panStart!.width + value.translation.width,
+                                      height: panStart!.height + value.translation.height)
+            }
+            .onEnded { _ in panStart = nil }
+    }
+
+    private var magnifyGesture: some Gesture {
+        MagnifyGesture()
+            .onChanged { value in
+                if pinchStart == nil { pinchStart = model.zoom }
+                model.zoom = min(max(pinchStart! * value.magnification, 0.05), 32)
+            }
+            .onEnded { _ in pinchStart = nil }
+    }
+
+    private func fit(in size: CGSize) {
+        guard size.width > 0, size.height > 0 else { return }
+        let scale = min(size.width / CGFloat(source.width), size.height / CGFloat(source.height)) * 0.92
+        model.zoom = min(scale, 1)
+        model.offset = .zero
+    }
+
+    /// Scroll to pan, ⌘ or ⌥ + scroll to zoom, while the pointer is over the canvas.
+    private func installScrollMonitor() {
+        guard scrollMonitor == nil else { return }
+        let model = self.model
+        scrollMonitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { event in
+            guard model.pointerInCanvas else { return event }
+            let dx = event.hasPreciseScrollingDeltas ? event.scrollingDeltaX : event.scrollingDeltaX * 10
+            let dy = event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.scrollingDeltaY * 10
+            if event.modifierFlags.contains(.command) || event.modifierFlags.contains(.option) {
+                model.zoom(by: exp(dy * 0.01))
+            } else {
+                model.offset = CGSize(width: model.offset.width + dx, height: model.offset.height + dy)
+            }
+            return nil
+        }
+    }
+
+    private func removeScrollMonitor() {
+        if let scrollMonitor { NSEvent.removeMonitor(scrollMonitor) }
+        scrollMonitor = nil
+    }
+}
+
+private struct SplitHandle: View {
+    var body: some View {
+        ZStack {
+            Rectangle()
+                .fill(Color.white.opacity(0.85))
+                .frame(width: 1.5)
+                .shadow(color: .black.opacity(0.5), radius: 2)
+            Circle()
+                .fill(Theme.panelRaised)
+                .overlay(Circle().stroke(Color.white.opacity(0.85), lineWidth: 1.5))
+                .overlay(
+                    Image(systemName: "arrow.left.and.right")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(Color.white)
+                )
+                .frame(width: 26, height: 26)
+                .shadow(color: .black.opacity(0.4), radius: 4, y: 1)
+        }
+        .contentShape(Rectangle())
+    }
+}
+
+struct Pill: View {
+    let text: String
+    var accent = false
+
+    var body: some View {
+        Text(text.uppercased())
+            .font(.system(size: 10, weight: .semibold))
+            .tracking(0.6)
+            .foregroundStyle(accent ? Theme.accent : Theme.textPrimary)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(.black.opacity(0.55), in: Capsule())
+    }
+}
+
+/// Transparency checkerboard drawn behind the image.
+struct Checkerboard: View {
+    var square: CGFloat = 8
+
+    var body: some View {
+        Canvas { context, size in
+            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color(white: 0.30)))
+            let cols = Int(ceil(size.width / square)), rows = Int(ceil(size.height / square))
+            var path = Path()
+            for row in 0..<rows {
+                for col in 0..<cols where (row + col).isMultiple(of: 2) {
+                    path.addRect(CGRect(x: CGFloat(col) * square, y: CGFloat(row) * square,
+                                        width: square, height: square))
+                }
+            }
+            context.fill(path, with: .color(Color(white: 0.36)))
+        }
+    }
+}

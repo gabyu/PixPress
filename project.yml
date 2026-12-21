@@ -22,6 +22,14 @@ targets:
       - path: App
     dependencies:
       - package: PixCodecs
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Image
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [public.image, org.webmproject.webp, public.avif, public.jpeg-xl]
     settings:
       base:
         PRODUCT_NAME: PixPress
@@ -39,6 +47,5 @@ targets:
         CODE_SIGN_IDENTITY: "-"
         CODE_SIGN_ENTITLEMENTS: App/PixPress.entitlements
         ARCHS: "$(ARCHS_STANDARD)"
-        ONLY_ACTIVE_ARCH: NO
     scheme:
       testTargets: []

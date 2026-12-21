@@ -1,0 +1,150 @@
+import PixCodecs
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// The main window: compare canvas on the left, inspector on the right, status bar below.
+struct EditorView: View {
+    @Bindable var model: EditorModel
+    @State private var dropTargeted = false
+
+    var body: some View {
+        HStack(spacing: 0) {
+            VStack(spacing: 0) {
+                ZStack {
+                    if let source = model.source {
+                        CompareCanvas(model: model, source: source)
+                    } else {
+                        EmptyState(open: model.showOpenPanel)
+                    }
+                    if dropTargeted {
+                        RoundedRectangle(cornerRadius: 10)
+                            .strokeBorder(Theme.accent, style: StrokeStyle(lineWidth: 2, dash: [8, 5]))
+                            .padding(10)
+                            .allowsHitTesting(false)
+                    }
+                    if model.isLoading {
+                        ProgressView().controlSize(.large)
+                    }
+                }
+                .dropDestination(for: URL.self) { urls, _ in
+                    guard let url = urls.first else { return false }
+                    model.open(url)
+                    return true
+                } isTargeted: { dropTargeted = $0 }
+
+                StatusBar(model: model)
+            }
+            Rectangle().fill(Color.black.opacity(0.6)).frame(width: 1)
+            InspectorView(model: model)
+                .frame(width: 300)
+        }
+        .background(Theme.canvas)
+        .toolbar { toolbar }
+        .navigationTitle(model.source?.name ?? "PixPress")
+        .onOpenURL { model.open($0) }
+        .alert("Something went wrong", isPresented: Binding(
+            get: { model.errorMessage != nil && model.source == nil },
+            set: { if !$0 { model.errorMessage = nil } })
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(model.errorMessage ?? "")
+        }
+    }
+
+    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        ToolbarItemGroup(placement: .navigation) {
+            Button(action: model.showOpenPanel) {
+                Label("Open", systemImage: "photo.badge.plus")
+            }
+            .help("Open an image (⌘O)")
+        }
+        ToolbarItemGroup(placement: .primaryAction) {
+            ControlGroup {
+                Button { model.zoom(by: 1 / 1.25) } label: { Label("Zoom out", systemImage: "minus.magnifyingglass") }
+                Button { model.zoomToFit() } label: { Text("\(Int((model.zoom * 100).rounded()))%").monospacedDigit().frame(minWidth: 44) }
+                    .help("Fit to window (⌘0)")
+                Button { model.zoom(by: 1.25) } label: { Label("Zoom in", systemImage: "plus.magnifyingglass") }
+            }
+            .disabled(model.source == nil)
+            Button(action: model.showExportPanel) {
+                Label("Export", systemImage: "square.and.arrow.down")
+            }
+            .help("Save the encoded image (⌘S)")
+            .disabled(model.result == nil)
+        }
+    }
+}
+
+private struct EmptyState: View {
+    let open: () -> Void
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "photo.on.rectangle.angled")
+                .font(.system(size: 44, weight: .light))
+                .foregroundStyle(Theme.textSecondary)
+            Text("Drop an image here")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(Theme.textPrimary)
+            Text("JPEG, PNG, WebP, AVIF, JPEG XL, HEIC, TIFF, GIF, QOI")
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.textSecondary)
+            Button("Open Image…", action: open)
+                .buttonStyle(.borderedProminent)
+                .tint(Theme.accent)
+                .padding(.top, 4)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+private struct StatusBar: View {
+    @Bindable var model: EditorModel
+
+    var body: some View {
+        HStack(spacing: 10) {
+            if let source = model.source {
+                Text("\(source.formatName) · \(source.width)×\(source.height) · \(Format.bytes(source.fileSize))")
+                    .foregroundStyle(Theme.textSecondary)
+                Spacer()
+                if model.isEncoding {
+                    ProgressView().controlSize(.mini)
+                    Text("Encoding…").foregroundStyle(Theme.textSecondary)
+                } else if let error = model.errorMessage {
+                    Text(error).foregroundStyle(Theme.fail).lineLimit(1)
+                }
+                if let result = model.result {
+                    Text("\(result.width)×\(result.height) · \(Format.bytes(result.data.count)) · \(Format.milliseconds(result.duration))")
+                        .foregroundStyle(Theme.textSecondary)
+                    SavingsBadge(original: source.fileSize, encoded: result.data.count)
+                }
+            } else {
+                Text("No image open").foregroundStyle(Theme.textSecondary)
+                Spacer()
+            }
+        }
+        .font(.system(size: 11.5))
+        .monospacedDigit()
+        .padding(.horizontal, 12)
+        .frame(height: 32)
+        .background(Theme.panel)
+        .overlay(alignment: .top) { Rectangle().fill(Color.black.opacity(0.6)).frame(height: 1) }
+    }
+}
+
+private struct SavingsBadge: View {
+    let original: Int
+    let encoded: Int
+
+    var body: some View {
+        let change = original > 0 ? Double(encoded - original) / Double(original) : 0
+        let smaller = change < 0
+        Text(smaller ? "−\(Int((-change * 100).rounded()))%" : "+\(Int((change * 100).rounded()))%")
+            .font(.system(size: 11.5, weight: .semibold))
+            .foregroundStyle(smaller ? Theme.ok : Theme.fail)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2)
+            .background((smaller ? Theme.ok : Theme.fail).opacity(0.14), in: Capsule())
+    }
+}
