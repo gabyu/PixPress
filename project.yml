@@ -1,0 +1,44 @@
+# XcodeGen spec. Generate the project with: xcodegen generate
+# PixPress.xcodeproj is generated: never edit it by hand, and it is gitignored.
+name: PixPress
+options:
+  bundleIdPrefix: com.gabyu
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
+packages:
+  PixCodecs:
+    path: Packages/PixCodecs
+targets:
+  PixPress:
+    type: application
+    platform: macOS
+    sources:
+      - path: App
+    dependencies:
+      - package: PixCodecs
+    settings:
+      base:
+        PRODUCT_NAME: PixPress
+        PRODUCT_BUNDLE_IDENTIFIER: com.gabyu.PixPress
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: PixPress
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.graphics-design
+        INFOPLIST_KEY_NSHumanReadableCopyright: "© 2026 Gabriel Jorby. GPLv3."
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ENABLE_HARDENED_RUNTIME: YES
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_ENTITLEMENTS: App/PixPress.entitlements
+        ARCHS: "$(ARCHS_STANDARD)"
+        ONLY_ACTIVE_ARCH: NO
+    scheme:
+      testTargets: []
