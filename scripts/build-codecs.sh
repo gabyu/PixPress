@@ -9,6 +9,7 @@
 #   ONLY="libwebp" scripts/build-codecs.sh   # rebuild selected codecs, then repackage
 #   ARCHS="arm64" scripts/build-codecs.sh    # single-arch build (faster, for local work)
 #
+# OxiPNG, resize and hqx come from the Rust crate in native/pix-rust.
 # Needs: Xcode, cmake, ninja, meson, nasm, pkg-config, rustup (see RESTORE.md).
 set -euo pipefail
 
@@ -195,17 +196,30 @@ build_libimagequant() {
   cp "$src/libimagequant.h" "$PREFIX/$arch/include/"
 }
 
-build_oxipng() {
+build_libwebp2() {
+  local arch="$1"
+  if [[ ! -d "$SRC/libwebp2" ]]; then
+    log "fetch libwebp2 ${LIBWEBP2_COMMIT:0:7}"
+    git clone --quiet "$LIBWEBP2_REPO" "$SRC/libwebp2"
+  fi
+  git -C "$SRC/libwebp2" -c advice.detachedHead=false checkout --quiet "$LIBWEBP2_COMMIT"
+  cmake_build libwebp2 "$SRC/libwebp2" "$arch" \
+    -DWP2_BUILD_TESTS=OFF -DWP2_ENABLE_TESTS=OFF -DWP2_BUILD_EXAMPLES=OFF \
+    -DWP2_BUILD_EXTRAS=OFF -DWP2_REDUCED=OFF
+}
+
+# OxiPNG, resize and hqx: one Rust staticlib (two would duplicate Rust std).
+build_pixrust() {
   local arch="$1" target
   target="$( [[ $arch == arm64 ]] && echo aarch64-apple-darwin || echo x86_64-apple-darwin )"
   rustup target add "$target" >/dev/null
-  (cd "$ROOT/native/oxipng-ffi" && \
-    CARGO_TARGET_DIR="$BLD/oxipng-ffi" cargo build --release --locked --target "$target")
+  (cd "$ROOT/native/pix-rust" && \
+    CARGO_TARGET_DIR="$BLD/pix-rust" cargo build --release --locked --target "$target")
   mkdir -p "$PREFIX/$arch/lib"
-  cp "$BLD/oxipng-ffi/$target/release/liboxipng_ffi.a" "$PREFIX/$arch/lib/"
+  cp "$BLD/pix-rust/$target/release/libpix_rust.a" "$PREFIX/$arch/lib/"
 }
 
-CODECS=(mozjpeg libwebp aom dav1d libavif libjxl libimagequant oxipng)
+CODECS=(mozjpeg libwebp aom dav1d libavif libjxl libimagequant libwebp2 pixrust)
 
 for arch in $ARCHS; do
   for codec in "${CODECS[@]}"; do
@@ -226,7 +240,7 @@ LIBS=(libjpeg.a libwebp.a libwebpdemux.a libwebpmux.a libsharpyuv.a
       libaom.a libdav1d.a libavif.a
       libjxl.a libjxl_threads.a libjxl_cms.a libhwy.a
       libbrotlienc.a libbrotlidec.a libbrotlicommon.a
-      libimagequant.a liboxipng_ffi.a)
+      libimagequant.a libwebp2.a libpix_rust.a)
 MERGED="$WORK/merged"; rm -rf "$MERGED"; mkdir -p "$MERGED/universal"
 for arch in $ARCHS; do
   mkdir -p "$MERGED/$arch"
@@ -248,7 +262,7 @@ FIRST_ARCH="${ARCHS%% *}"
 HDR="$MERGED/Headers"; mkdir -p "$HDR"
 inc="$PREFIX/$FIRST_ARCH/include"
 cp "$inc"/{jpeglib.h,jconfig.h,jmorecfg.h,jerror.h,libimagequant.h} "$HDR/"
-cp -R "$inc"/{webp,avif,jxl} "$HDR/"
+cp -R "$inc"/{webp,avif,jxl,wp2} "$HDR/"
 
 log "create xcframework"
 rm -rf "$ARTIFACTS/PixCodecsNative.xcframework"

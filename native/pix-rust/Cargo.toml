@@ -1,0 +1,25 @@
+[package]
+name = "pix-rust"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+description = "C ABI over the Rust parts of PixPress: oxipng, resize, hqx"
+publish = false
+
+# All Rust code lives in this one staticlib: linking two Rust staticlibs would duplicate std.
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+# Squoosh pins oxipng 9.0; 10.x is the current stable line.
+oxipng = { version = "=10.2.1", default-features = false, features = ["parallel", "zopfli"] }
+# Squoosh's resize codec uses this crate (0.5); 0.8 is the current line with the same filters.
+resize = { version = "=0.8.9", default-features = false, features = ["std"] }
+rgb = "0.8"
+# Same hqx source and tag as Squoosh's hqx codec.
+hqx = { git = "https://github.com/CryZe/wasmboy-rs", tag = "v0.1.3" }
+
+[profile.release]
+lto = true
+codegen-units = 1
+opt-level = 3

@@ -24,7 +24,11 @@ LIBJXL_TAG=v0.13.0            # Squoosh: commit 9f54464 (~v0.8)
 LIBIMAGEQUANT_REPO=https://github.com/ImageOptim/libimagequant.git
 LIBIMAGEQUANT_TAG=2.18.0      # Squoosh: 2.12.1 (last C releases are 2.x, GPLv3)
 
-# OxiPNG is a Rust crate, pinned in native/oxipng-ffi/Cargo.toml (Squoosh: 9.0).
+LIBWEBP2_REPO=https://chromium.googlesource.com/codecs/libwebp2
+LIBWEBP2_COMMIT=e6df9b079d6a54f8f97226a40de78d57f18b7293  # 2026-11-19, no tags upstream; Squoosh: 413df7c
+
+# OxiPNG, resize and hqx are Rust crates pinned in native/pix-rust/Cargo.toml
+# (Squoosh: oxipng 9.0, resize 0.5, hqx from CryZe/wasmboy-rs v0.1.3).
 # QOI is a single MIT header vendored at Squoosh's commit 8d35d93 in
 # Packages/PixCodecs/Sources/CPixCodecs/qoi.h.
-# WebP v2 (libwebp2) is experimental and not built yet: see TODO in README.
+# WebP v2 is experimental upstream: its bitstream may still change between commits.
