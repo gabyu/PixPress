@@ -7,8 +7,11 @@ to a fast, native SwiftUI app with a pro dark interface, and adds the batch tool
 desktop app should have: presets, watch folders, a default output folder and
 file renaming templates.
 
-> **Status (2026-12-21): step 1, foundation.** The codec engine is built and linked;
-> the app opens a placeholder window that tests each codec. The editor UI comes next.
+> **Status (2026-12-21): step 2, editor.** Open or drop an image, pick a codec, tune every
+> Squoosh option, and compare the result live in a split view with zoom and pan. Target file
+> size and export work. Presets, output folder, renaming, batch and watch folders come next.
+
+![PixPress editor](docs/step2-editor.jpg)
 
 ## Goals
 
@@ -45,11 +48,22 @@ xcodebuild -project PixPress.xcodeproj -scheme PixPress -configuration Debug bui
 
 Or open `PixPress.xcodeproj` in Xcode after `xcodegen generate` and press Run.
 
+## Using the editor
+
+- Open with ⌘O, drop a file on the window, or drop it on the Dock icon.
+- Drag the round handle to move the split. Drag the image to pan, scroll to pan,
+  ⌘- or ⌥-scroll or pinch to zoom. ⌘0 fits, ⌘1 is 100%, ⌘+ / ⌘- zoom.
+- Target size: type a size in KB and press Fit; PixPress finds the highest quality under it.
+- Export with ⌘S. The Codec Check window is in the Help menu.
+
 ## Layout
 
 | Path | What |
 |---|---|
-| `App/` | SwiftUI app sources and assets |
+| `App/Engine/` | Image loading, resize, palette, encode pipeline, target-size search |
+| `App/Editor/` | Editor window: model, split compare canvas, status bar |
+| `App/Inspector/` | Right panel and the per-codec option panels |
+| `App/Components/` | Theme, shared controls, codec check window |
 | `Packages/PixCodecs/` | Swift package: C shim + Swift API over the codecs |
 | `native/oxipng-ffi/` | Rust crate exposing OxiPNG through a C ABI |
 | `scripts/build-codecs.sh` | Builds all codecs into `Packages/PixCodecs/Artifacts/PixCodecsNative.xcframework` |
@@ -58,12 +72,15 @@ Or open `PixPress.xcodeproj` in Xcode after `xcodegen generate` and press Run.
 
 ## Roadmap
 
-1. **Foundation** (done): repo, codec build, PixCodecs package, placeholder app.
-2. **Editor**: open an image, codec picker with full option panels, live preview, split compare, target size.
+1. **Foundation** (done): repo, codec build, PixCodecs package, codec check window.
+2. **Editor** (done): open/drop an image, codec picker with full option panels, resize, reduce palette, live preview, split compare, target size, export.
 3. **Workflow**: presets, default output folder, renaming templates, batch queue.
 4. **Automation and polish**: watch folders, app icon, About window with licenses, signing and notarized releases.
 
-TODO: WebP v2 (libwebp2) encoder, once it builds cleanly as a static library.
+TODO:
+- WebP v2 (libwebp2) encoder, once it builds cleanly as a static library.
+- Resize parity: Squoosh's extra methods (Mitchell, Catmull-Rom, hqx, vector) and linear-RGB resizing.
+- Keyboard and trackpad: zoom toward the pointer.
 
 ## License
 
