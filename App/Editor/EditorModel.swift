@@ -39,6 +39,9 @@ final class EditorModel {
     var split: CGFloat = 0.5
     var fitRequest = 0
     @ObservationIgnored var pointerInCanvas = false
+    /// Pointer position and canvas size in canvas coordinates, for zooming toward the pointer.
+    @ObservationIgnored var pointerLocation: CGPoint?
+    @ObservationIgnored var canvasSize: CGSize = .zero
 
     @ObservationIgnored private var encodeTask: Task<Void, Never>?
     @ObservationIgnored private var fitTask: Task<Void, Never>?
@@ -54,7 +57,7 @@ final class EditorModel {
 
     // MARK: Opening
 
-    static let readableTypes: [UTType] = [.image] + ["webp", "avif", "jxl", "qoi"].compactMap { UTType(filenameExtension: $0) }
+    static let readableTypes: [UTType] = [.image] + ["webp", "avif", "jxl", "qoi", "wp2"].compactMap { UTType(filenameExtension: $0) }
 
     func showOpenPanel() {
         let panel = NSOpenPanel()
@@ -90,7 +93,7 @@ final class EditorModel {
     // MARK: Encoding
 
     private func settingsChanged(from old: ProcessSettings) {
-        if settings.resize.keepAspectRatio, let source {
+        if settings.resize.keepAspectRatio, settings.resize.mode == .exact, let source {
             let aspect = Double(source.width) / Double(source.height)
             if settings.resize.width != old.resize.width {
                 settings.resize.height = max(1, Int((Double(settings.resize.width) / aspect).rounded()))
@@ -188,7 +191,20 @@ final class EditorModel {
 
     // MARK: Zoom
 
-    func zoom(by factor: CGFloat) { zoom = min(max(zoom * factor, 0.05), 32) }
+    /// Zoom keeping the image point under `anchor` (canvas coordinates) still.
+    /// Without an anchor, zooms around the canvas centre.
+    func zoom(by factor: CGFloat, anchor: CGPoint? = nil) {
+        let old = zoom
+        let new = min(max(old * factor, 0.05), 32)
+        guard new != old else { return }
+        let half = CGPoint(x: canvasSize.width / 2, y: canvasSize.height / 2)
+        let a = anchor ?? half
+        let center = CGPoint(x: half.x + offset.width, y: half.y + offset.height)
+        let k = new / old
+        offset = CGSize(width: a.x - (a.x - center.x) * k - half.x,
+                        height: a.y - (a.y - center.y) * k - half.y)
+        zoom = new
+    }
     func zoomToActualSize() { zoom = 1; offset = .zero }
     func zoomToFit() { fitRequest += 1 }
 }

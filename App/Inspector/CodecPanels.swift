@@ -167,6 +167,41 @@ struct JXLPanel: View {
     }
 }
 
+struct WP2Panel: View {
+    @Binding var o: WP2Options
+
+    private var lossless: Binding<Bool> {
+        Binding(get: { o.quality >= 100 }, set: { o.quality = $0 ? 100 : 75 })
+    }
+
+    var body: some View {
+        Label("Experimental: files may not open in future WebP v2 versions.", systemImage: "flask")
+            .font(.system(size: 11))
+            .foregroundStyle(Theme.textSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+        ToggleRow(title: "Lossless", isOn: lossless)
+        if !lossless.wrappedValue {
+            SliderRow(title: "Quality", value: Binding(
+                get: { Double(o.quality) }, set: { o.quality = Float(min($0, 99.9)) }),
+                range: 0...99.9, step: 0.1, format: { String(format: "%.1f", $0) })
+            SliderRow(title: "Alpha quality", value: $o.alphaQuality.double, range: 0...100)
+        }
+        SliderRow(title: "Effort", value: $o.effort.double, range: 0...9)
+        AdvancedGroup {
+            SliderRow(title: "Passes", value: $o.pass.double, range: 1...10)
+            SliderRow(title: "Spatial noise shaping", value: $o.sns.double, range: 0...100)
+            PickerRow(title: "Subsample chroma", selection: $o.uvMode, options: [
+                (.auto, "Auto"), (.adapt, "Adaptive"), (.yuv420, "Half (4:2:0)"), (.yuv444, "Full (4:4:4)"),
+            ])
+            PickerRow(title: "Color space", selection: $o.colorSpace, options: [
+                (.ycocg, "YCoCg"), (.ycbcr, "YCbCr"), (.yiq, "YIQ"),
+            ])
+            SliderRow(title: "Error diffusion", value: $o.errorDiffusion.double, range: 0...100)
+            ToggleRow(title: "Random matrix", isOn: $o.useRandomMatrix)
+        }
+    }
+}
+
 struct OxiPNGPanel: View {
     @Binding var o: OxiPNGOptions
 

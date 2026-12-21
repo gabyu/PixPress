@@ -61,9 +61,16 @@ struct CompareCanvas: View {
             .gesture(panGesture)
             .simultaneousGesture(magnifyGesture)
             .onContinuousHover { phase in
-                if case .active = phase { model.pointerInCanvas = true } else { model.pointerInCanvas = false }
+                if case .active(let location) = phase {
+                    model.pointerInCanvas = true
+                    model.pointerLocation = location
+                } else {
+                    model.pointerInCanvas = false
+                    model.pointerLocation = nil
+                }
             }
-            .onAppear { fit(in: size) }
+            .onAppear { model.canvasSize = size; fit(in: size) }
+            .onChange(of: size) { model.canvasSize = size }
             .onChange(of: model.fitRequest) { fit(in: size) }
         }
         .onAppear(perform: installScrollMonitor)
@@ -106,7 +113,8 @@ struct CompareCanvas: View {
         MagnifyGesture()
             .onChanged { value in
                 if pinchStart == nil { pinchStart = model.zoom }
-                model.zoom = min(max(pinchStart! * value.magnification, 0.05), 32)
+                let wanted = pinchStart! * value.magnification
+                model.zoom(by: wanted / model.zoom, anchor: value.startLocation)
             }
             .onEnded { _ in pinchStart = nil }
     }
@@ -118,7 +126,7 @@ struct CompareCanvas: View {
         model.offset = .zero
     }
 
-    /// Scroll to pan, ⌘ or ⌥ + scroll to zoom, while the pointer is over the canvas.
+    /// Scroll to pan, ⌘ or ⌥ + scroll to zoom toward the pointer, while it is over the canvas.
     private func installScrollMonitor() {
         guard scrollMonitor == nil else { return }
         let model = self.model
@@ -127,7 +135,7 @@ struct CompareCanvas: View {
             let dx = event.hasPreciseScrollingDeltas ? event.scrollingDeltaX : event.scrollingDeltaX * 10
             let dy = event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.scrollingDeltaY * 10
             if event.modifierFlags.contains(.command) || event.modifierFlags.contains(.option) {
-                model.zoom(by: exp(dy * 0.01))
+                model.zoom(by: exp(dy * 0.01), anchor: model.pointerLocation)
             } else {
                 model.offset = CGSize(width: model.offset.width + dx, height: model.offset.height + dy)
             }

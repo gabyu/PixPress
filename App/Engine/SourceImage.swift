@@ -48,9 +48,9 @@ struct SourceImage: @unchecked Sendable {
     /// Formats ImageIO may lack (QOI, older macOS without JPEG XL), tried by extension first.
     private static func decodeWithCodecs(_ data: Data, ext: String) -> RGBAImage? {
         let byExtension: [String: ImageCodec] = [
-            "qoi": .qoi, "jxl": .jxl, "avif": .avif, "webp": .webp, "jpg": .mozjpeg, "jpeg": .mozjpeg,
+            "qoi": .qoi, "wp2": .wp2, "jxl": .jxl, "avif": .avif, "webp": .webp, "jpg": .mozjpeg, "jpeg": .mozjpeg,
         ]
-        var order: [ImageCodec] = [.qoi, .jxl, .avif, .webp, .mozjpeg]
+        var order: [ImageCodec] = [.qoi, .jxl, .avif, .webp, .wp2, .mozjpeg]
         if let first = byExtension[ext] {
             order.removeAll { $0 == first }
             order.insert(first, at: 0)

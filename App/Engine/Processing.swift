@@ -3,25 +3,50 @@ import CoreGraphics
 import Foundation
 import PixCodecs
 
-/// Squoosh's "Resize" step.
+/// Squoosh's "Resize" step, plus size modes so presets work on any image.
 struct ResizeOptions: Equatable, Codable, Sendable {
-    enum Method: String, CaseIterable, Codable, Sendable, Identifiable {
-        case lanczos, bilinear
+    enum Mode: String, CaseIterable, Codable, Sendable, Identifiable {
+        case exact, percent, fitWithin
         var id: String { rawValue }
         var label: String {
             switch self {
-            case .lanczos: "Lanczos (sharp)"
-            case .bilinear: "Bilinear (smooth)"
+            case .exact: "Exact size"
+            case .percent: "Percentage"
+            case .fitWithin: "Fit within"
             }
         }
     }
 
     var enabled = false
+    var mode = Mode.exact
+    /// Exact size, or the bounding box for `fitWithin`.
     var width = 0
     var height = 0
+    var percent: Double = 50
     var keepAspectRatio = true
-    var method = Method.lanczos
+    var method = ResizeMethod.lanczos3
     var premultiplyAlpha = true
+    var linearRGB = true
+
+    /// Output size for a source of `w` × `h`, or nil when the step does nothing.
+    func targetSize(forWidth w: Int, height h: Int) -> (width: Int, height: Int)? {
+        guard enabled, w > 0, h > 0 else { return nil }
+        var size: (Int, Int)
+        switch mode {
+        case .exact:
+            guard width > 0, height > 0 else { return nil }
+            size = (width, height)
+        case .percent:
+            let f = max(percent, 1) / 100
+            size = (max(1, Int((Double(w) * f).rounded())), max(1, Int((Double(h) * f).rounded())))
+        case .fitWithin:
+            let bw = width > 0 ? Double(width) : .infinity, bh = height > 0 ? Double(height) : .infinity
+            let f = min(bw / Double(w), bh / Double(h), 1)  // never upscale
+            guard f.isFinite else { return nil }
+            size = (max(1, Int((Double(w) * f).rounded())), max(1, Int((Double(h) * f).rounded())))
+        }
+        return size == (w, h) ? nil : size
+    }
 }
 
 /// Squoosh's "Reduce palette" step.
@@ -53,19 +78,9 @@ enum Processing {
     }
 
     static func resize(_ image: RGBAImage, to options: ResizeOptions) throws -> RGBAImage {
-        guard options.enabled, options.width > 0, options.height > 0,
-              options.width != image.width || options.height != image.height
-        else { return image }
-        return try image.withVImageBuffer { src in
-            if options.premultiplyAlpha { vImagePremultiplyData_RGBA8888(&src, &src, vImage_Flags(kvImageNoFlags)) }
-            var dst = try vImage_Buffer(width: options.width, height: options.height, bitsPerPixel: 32)
-            defer { dst.free() }
-            let flags = options.method == .lanczos ? kvImageHighQualityResampling : kvImageNoFlags
-            let err = vImageScale_ARGB8888(&src, &dst, nil, vImage_Flags(flags))
-            guard err == kvImageNoError else { throw PixCodecError.invalidArguments }
-            if options.premultiplyAlpha { vImageUnpremultiplyData_RGBA8888(&dst, &dst, vImage_Flags(kvImageNoFlags)) }
-            return RGBAImage(buffer: dst)
-        }
+        guard let size = options.targetSize(forWidth: image.width, height: image.height) else { return image }
+        return try PixCodecs.resize(image, width: size.width, height: size.height, method: options.method,
+                                    premultiply: options.premultiplyAlpha, linearRGB: options.linearRGB)
     }
 
     /// Resize, then reduce the palette: the pixels handed to the encoder.

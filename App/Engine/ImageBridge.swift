@@ -60,17 +60,4 @@ extension RGBAImage {
         }
         self.init(width: w, height: h, pixels: px)
     }
-
-    /// Run `body` on a temporary vImage buffer holding a copy of the pixels.
-    func withVImageBuffer<T>(_ body: (inout vImage_Buffer) throws -> T) throws -> T {
-        var buffer = try vImage_Buffer(width: width, height: height, bitsPerPixel: 32)
-        defer { buffer.free() }
-        let stride = width * 4
-        pixels.withUnsafeBytes { src in
-            for y in 0..<height {
-                memcpy(buffer.data + y * buffer.rowBytes, src.baseAddress! + y * stride, stride)
-            }
-        }
-        return try body(&buffer)
-    }
 }
