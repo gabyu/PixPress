@@ -85,4 +85,5 @@
   now computed from the distance to the divider: open hand, closed hand while panning, ←|→ at the divider.
 - Target size is a switch, off by default; the idle hint line is gone. Turning it on starts at the current size.
   Updating a preset stores the target only when the switch is on.
-- Export moved from the toolbar to a full-width accent button under the inspector, level with the status bar.
+- Export moved from the toolbar to a full-width accent button under the inspector, first level with
+  the status bar, then as tall as a collapsed section row (40 pt, `Theme.rowHeight`) at Gabriel's request.

@@ -50,6 +50,13 @@ final class ToolbarControlsTests: XCTestCase {
         XCTAssertEqual(size(ZoomReadout(text: "5%")).width, size(ZoomReadout(text: "3200%")).width)
     }
 
+    func testExportButtonIsAsTallAsACollapsedSectionRow() {
+        let row = size(InspectorSection(title: "Resize", isEnabled: .constant(false)) { EmptyView() }.frame(width: 300))
+        let button = size(ExportButton(action: {}).frame(width: 300))
+        XCTAssertEqual(row.height, 40)
+        XCTAssertEqual(button.height, row.height)
+    }
+
     func testPillsAreSizedToTheirLabels() {
         XCTAssertLessThan(size(ModeSwitch(mode: .constant(.editor))).width, 135, "was a fixed 160")
         XCTAssertLessThan(size(ZoomControls(model: EditorModel())).width, 125, "was 130")

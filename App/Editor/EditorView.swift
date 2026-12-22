@@ -96,7 +96,7 @@ private struct EmptyState: View {
     }
 }
 
-/// The app's main action: fills the bottom of the inspector column, level with the status bar.
+/// The app's main action: fills the bottom of the inspector column, as tall as a collapsed section row.
 struct ExportButton: View {
     let action: () -> Void
     @FocusState private var focused: Bool
@@ -126,7 +126,7 @@ private struct ExportButtonStyle: ButtonStyle {
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(isEnabled ? Color.white : Theme.textSecondary)
                 .frame(maxWidth: .infinity)
-                .frame(height: StatusBar.height)
+                .frame(height: Theme.rowHeight)
                 .background(isEnabled ? Theme.accent : Theme.panelRaised)
                 .brightness(!isEnabled ? 0 : configuration.isPressed ? -0.1 : hovering ? 0.05 : 0)
                 .overlay { if focused { Rectangle().strokeBorder(Color.white.opacity(0.9), lineWidth: 1.5) } }
@@ -138,7 +138,6 @@ private struct ExportButtonStyle: ButtonStyle {
 }
 
 private struct StatusBar: View {
-    static let height: CGFloat = 32
     @Bindable var model: EditorModel
 
     var body: some View {
@@ -180,7 +179,7 @@ private struct StatusBar: View {
         .font(.system(size: 11.5))
         .monospacedDigit()
         .padding(.horizontal, 12)
-        .frame(height: Self.height)
+        .frame(height: 32)
         .background(Theme.panel)
         .overlay(alignment: .top) { Rectangle().fill(Color.black.opacity(0.6)).frame(height: 1) }
     }

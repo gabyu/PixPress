@@ -24,7 +24,7 @@ struct InspectorSection<Content: View>: View {
                         .tint(Theme.accent)
                 }
             }
-            .frame(height: 24)
+            .frame(height: Theme.rowHeight - 16)
             .padding(.horizontal, 14)
             .padding(.top, 8)
             .padding(.bottom, isOn ? 6 : 8)

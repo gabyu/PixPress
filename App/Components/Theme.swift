@@ -2,6 +2,8 @@ import SwiftUI
 
 /// Pro-app dark palette (charcoal panels, one warm accent), shared by every view.
 enum Theme {
+    /// Collapsed inspector row (Resize, Reduce palette…) and the Export button below them.
+    static let rowHeight: CGFloat = 40
     static let canvas = Color(red: 0.11, green: 0.11, blue: 0.12)
     static let panel = Color(red: 0.15, green: 0.15, blue: 0.16)
     static let panelRaised = Color(red: 0.19, green: 0.19, blue: 0.20)
