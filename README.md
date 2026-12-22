@@ -7,9 +7,9 @@ to a fast, native SwiftUI app with a pro dark interface, and adds the batch tool
 desktop app should have: presets, watch folders, a default output folder and
 file renaming templates.
 
-> **Status (2026-12-21): step 3, workflow.** Editor with split compare and every Squoosh
+> **Status (2026-12-22): step 4.** Editor with split compare and every Squoosh
 > option (including WebP v2 and Squoosh's resize filters), presets, output folder, renaming
-> templates and a batch queue. Watch folders, the app icon and signed releases come next.
+> templates, a batch queue, watch folders and two-version compare. No public download yet: signed releases come next.
 
 ![PixPress editor](docs/step2-editor.jpg)
 
@@ -99,7 +99,7 @@ Or open `PixPress.xcodeproj` in Xcode after `xcodegen generate` and press Run.
 1. **Foundation** (done): repo, codec build, PixCodecs package, codec check window.
 2. **Editor** (done): open/drop an image, codec picker with full option panels, resize, reduce palette, live preview, split compare, target size, export.
 3. **Workflow** (done): presets (save, update, revert, group, reorder, duplicate, import/export), output folder, renaming templates, conflict rules, batch queue.
-4. **Automation and polish**: watch folders, app icon, About window with licenses, signing and notarized releases.
+4. **Automation and polish** (done, except notarized releases): two-version compare, watch folders, app icon, About window with licenses, DMG script. Notarizing needs a Developer ID certificate.
 
 Not planned: Squoosh's "vector" resize method only applies to SVG sources, which PixPress does not open.
 

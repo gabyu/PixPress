@@ -99,3 +99,5 @@
 - Watched folders. Two bugs surfaced while testing closing the window: a sole SwiftUI `Window` quits the app when it
   closes (now a `WindowGroup` used as one window), and reading `@State` in `App.init` creates throwaway objects, so
   "Open With" from Finder went to an editor nobody saw. Objects are now created first and handed to `State`.
+- App icon (a smiling picture being squeezed, drawn by `scripts/make-icon.swift`), About window with all license
+  texts, and `scripts/release.sh`. The keychain only has an "Apple Development" certificate, so the DMG is ad hoc.

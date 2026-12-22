@@ -44,5 +44,5 @@ Versions are pinned in `scripts/codec-versions.sh` and `native/pix-rust/Cargo.to
 | ↳ other Rust crates (rayon, indexmap, rgb, …) | `Cargo.lock` | MIT and/or Apache-2.0 |
 | [QOI](https://github.com/phoboslab/qoi) by Dominic Szablewski | commit 8d35d93 (Squoosh's pin) | MIT, vendored as `qoi.h` |
 
-The in-app About window will reproduce these notices with full license texts before the
-first public release (tracked in the README roadmap).
+The in-app About window shows every full license text, from `App/Resources/Licenses.json`
+(run `scripts/collect-licenses.py` after changing a codec or crate version).

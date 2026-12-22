@@ -33,8 +33,9 @@ xcodebuild -project PixPress.xcodeproj -scheme PixPress -configuration Debug bui
 ```
 
 ## Secrets and config
-None today. Later: Apple Developer ID certificate (keychain) and a notarytool keychain
-profile, both re-created from the Apple Developer account.
+None to build and run. To distribute the app (`scripts/release.sh`), both from the Apple Developer account (paid):
+- a "Developer ID Application" certificate in the keychain (Xcode ▸ Settings ▸ Accounts ▸ Manage Certificates);
+- a notarytool profile: `xcrun notarytool store-credentials pixpress`, then `NOTARY_PROFILE=pixpress scripts/release.sh`.
 
 ## Outside the folder
 - Presets: `~/Library/Application Support/PixPress/presets.json` (also exportable from

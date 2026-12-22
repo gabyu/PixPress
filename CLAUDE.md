@@ -17,6 +17,7 @@ Runs locally as a Mac app; no server.
 - Generate project: `xcodegen generate`
 - Build app: `xcodebuild -project PixPress.xcodeproj -scheme PixPress -configuration Debug build`
 - Test package: `cd Packages/PixCodecs && swift test` (codecs + workflow)
+- Icon: `swift scripts/make-icon.swift` (original drawing, all sizes). Licenses in About: `scripts/collect-licenses.py`.
 - Test app: `xcodebuild test -project PixPress.xcodeproj -scheme PixPress` (batch on disk)
 
 ## Layout
@@ -75,15 +76,15 @@ Runs locally as a Mac app; no server.
   ASSUMPTION: distribution is direct download, not the Mac App Store (not decided yet).
 
 ## Deploy
-None yet. Do not create releases, tags or notarize without Gabriel's go-ahead. Never force-push.
+`scripts/release.sh` makes `build/release/PixPress-<version>.dmg` (Developer ID and notarization when set up, see
+RESTORE.md; ad hoc otherwise). It publishes nothing. Do not create releases, tags or notarize without Gabriel's go-ahead. Never force-push.
 
 ## Secrets
 None. Signing/notarization credentials, when added, stay in the keychain (documented in RESTORE.md).
 
-## Status (2026-12-21)
-- Steps 1-3 done: codecs (incl. WebP v2), editor, Squoosh resize, presets, output/renaming, batch.
-- Toolbar pills, whole-percent zoom and low-count Colors control fixed 2026-12-22 (Gabriel's feedback).
-- Dither modes (error diffusion, ordered, random, halftone, Lattice-Boltzmann) and wheel zoom done 2026-12-22.
-- Next: step 4, watch folders, app icon, About/licenses, signing and notarized releases.
+## Status (2026-12-22)
+- Steps 1-4 done: codecs, editor, presets, batch, two-version compare, watch folders, icon, About, DMG script.
+- Not done: Developer ID signing, notarization and a first GitHub release (needs Gabriel's certificate and go-ahead).
+- Never checked by hand in the live app by Claude: pointer shapes, watch folder sheet, About window.
 
 See README.md, RESTORE.md, ACKNOWLEDGEMENTS.md, docs/journal.md.

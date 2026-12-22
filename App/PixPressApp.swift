@@ -50,6 +50,13 @@ struct PixPressApp: App {
         }
         .defaultSize(width: 760, height: 520)
 
+        Window("About PixPress", id: "about") {
+            AboutView()
+                .frame(minWidth: 700, minHeight: 460)
+                .preferredColorScheme(.dark)
+        }
+        .defaultSize(width: 800, height: 600)
+
         Window("Codec Check", id: "codec-check") {
             CodecStatusView()
                 .frame(minWidth: 620, minHeight: 460)
@@ -123,6 +130,7 @@ private struct AppCommands: Commands {
     @Binding var mode: AppMode
 
     var body: some Commands {
+        CommandGroup(replacing: .appInfo) { AboutButton() }
         CommandGroup(replacing: .newItem) {
             Button("Open Image…") { mode = .editor; editor.showOpenPanel() }
                 .keyboardShortcut("o")
@@ -168,6 +176,13 @@ private struct ManagePresetsButton: View {
     var body: some View {
         Button("Manage Presets…") { openWindow(id: "presets") }
             .keyboardShortcut("p", modifiers: [.command, .shift])
+    }
+}
+
+private struct AboutButton: View {
+    @Environment(\.openWindow) private var openWindow
+    var body: some View {
+        Button("About PixPress") { openWindow(id: "about") }
     }
 }
 
