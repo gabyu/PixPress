@@ -28,7 +28,7 @@ final class PixCodecsTests: XCTestCase {
     func testReducePaletteLimitsColors() throws {
         var options = PaletteOptions()
         options.colors = 8
-        options.dither = 0
+        options.mode = .none
         let reduced = try PixCodecs.reducePalette(PixCodecs.testImage(), options: options)
         var colors = Set<UInt32>()
         for i in stride(from: 0, to: reduced.pixels.count, by: 4) {

@@ -1,3 +1,5 @@
+import PixCodecs
+import PixWorkflow
 import SwiftUI
 import XCTest
 @testable import PixPress
@@ -26,12 +28,25 @@ final class SnapshotTests: XCTestCase {
         model.settings.resize.width = 1920
         model.settings.resize.height = 1080
         model.codec = .avif
+        try snapshot(model, name: "pixpress-inspector.png")
+
+        let palette = EditorModel()
+        palette.settings.palette.enabled = true
+        palette.settings.palette.options.colors = 8
+        palette.settings.palette.options.mode = .halftone
+        try snapshot(palette, name: "pixpress-inspector-halftone.png")
+
+        palette.settings.palette.options.mode = .latticeBoltzmann
+        try snapshot(palette, name: "pixpress-inspector-lattice.png")
+    }
+
+    private func snapshot(_ model: EditorModel, name: String) throws {
         let view = InspectorView(model: model, presets: PresetStore())
             .frame(width: 300, height: 760)
             .background(Theme.panel)
             .environment(\.colorScheme, .dark)
         let png = try Self.render(view, size: CGSize(width: 300, height: 760))
-        let out = FileManager.default.temporaryDirectory.appendingPathComponent("pixpress-inspector.png")
+        let out = FileManager.default.temporaryDirectory.appendingPathComponent(name)
         try png.write(to: out)
         print("SNAPSHOT \(out.path)")
     }

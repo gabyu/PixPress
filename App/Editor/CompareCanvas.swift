@@ -144,12 +144,15 @@ struct CompareCanvas: View {
         let model = self.model
         scrollMonitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { event in
             guard model.pointerInCanvas else { return event }
-            let dx = event.hasPreciseScrollingDeltas ? event.scrollingDeltaX : event.scrollingDeltaX * 10
-            let dy = event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.scrollingDeltaY * 10
-            if event.modifierFlags.contains(.command) || event.modifierFlags.contains(.option) {
-                model.zoom(by: exp(dy * 0.01), anchor: model.pointerLocation)
-            } else {
-                model.offset = CGSize(width: model.offset.width + dx, height: model.offset.height + dy)
+            let precise = event.hasPreciseScrollingDeltas  // trackpads and Magic Mouse; false for a wheel
+            let flags = event.modifierFlags
+            switch ScrollIntent.of(precise: precise, command: flags.contains(.command), option: flags.contains(.option)) {
+            case .zoom:
+                let factor = ScrollIntent.zoomFactor(deltaY: event.scrollingDeltaY, precise: precise)
+                model.zoom(by: factor, anchor: model.pointerLocation)
+            case .pan:
+                model.offset = CGSize(width: model.offset.width + event.scrollingDeltaX,
+                                      height: model.offset.height + event.scrollingDeltaY)
             }
             return nil
         }
@@ -228,5 +231,21 @@ struct Checkerboard: View {
             }
             context.fill(path, with: .color(Color(white: 0.36)))
         }
+    }
+}
+
+/// What a scroll event does on the canvas: a mouse wheel zooms toward the pointer, a trackpad
+/// two-finger scroll pans, and ⌘ or ⌥ with a trackpad scroll zooms. Pinch is handled separately.
+enum ScrollIntent {
+    case pan, zoom
+
+    static func of(precise: Bool, command: Bool, option: Bool) -> ScrollIntent {
+        (!precise || command || option) ? .zoom : .pan
+    }
+
+    /// Zoom multiplier for one scroll event. A wheel notch is 15%; trackpad deltas are smooth pixels.
+    static func zoomFactor(deltaY: CGFloat, precise: Bool) -> CGFloat {
+        if precise { return exp(deltaY * 0.01) }
+        return pow(1.15, min(max(deltaY, -6), 6))
     }
 }

@@ -149,3 +149,44 @@ final class PipelineTests: XCTestCase {
         XCTAssertLessThan(out.settings.encoder.quality ?? 100, 75)
     }
 }
+
+final class DitherPipelineTests: XCTestCase {
+    func testEveryDitherModeReachesTheEncodedFile() throws {
+        let image = PixCodecs.testImage(width: 96, height: 64)
+        var seen: [Data: DitherMode] = [:]
+        for mode in DitherMode.allCases {
+            var s = ProcessSettings(encoder: .qoi)       // lossless, so the file reflects the pixels exactly
+            s.palette.enabled = true
+            s.palette.options.colors = 6
+            s.palette.options.mode = mode
+            s.palette.options.iterations = 15
+            let data = try Pipeline.run(image, settings: s).data
+            if let other = seen[data] { XCTFail("\(mode.displayName) produced the same file as \(other.displayName)") }
+            seen[data] = mode
+        }
+        // Off means untouched.
+        var off = ProcessSettings(encoder: .qoi)
+        off.palette.options.mode = .halftone
+        XCTAssertEqual(try Pipeline.run(image, settings: off).data, try PixCodecs.encode(image, settings: .qoi))
+    }
+
+    func testPresetsKeepDitherSettingsAndLoadOldFiles() throws {
+        var lib = PresetLibrary()
+        var s = ProcessSettings(encoder: .defaults(for: .oxipng))
+        s.palette.enabled = true
+        s.palette.options.mode = .halftone
+        s.palette.options.dotSize = 8
+        s.palette.options.angle = 30
+        let p = lib.add(name: "Newsprint", settings: s)
+        let back = try PresetLibrary.decode(lib.encoded())
+        XCTAssertEqual(back[p.id]?.settings.palette.options.mode, .halftone)
+        XCTAssertEqual(back[p.id]?.settings.palette.options.dotSize, 8)
+
+        // A palette block as an older PixPress wrote it.
+        let oldJSON = #"{"enabled":true,"options":{"colors":32,"dither":0.75}}"#.data(using: .utf8)!
+        let old = try JSONDecoder().decode(PaletteStep.self, from: oldJSON)
+        XCTAssertEqual(old.options.mode, .floydSteinberg)
+        XCTAssertEqual(old.options.amount, 0.75, accuracy: 1e-6)
+        XCTAssertEqual(old.options.colors, 32)
+    }
+}

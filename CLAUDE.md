@@ -42,6 +42,14 @@ Runs locally as a Mac app; no server.
 - Output never overwrites the source file, whatever the conflict setting (FileNamer.resolve).
 - Batch with the editor's settings turns an exact resize into fit-within, so other images keep proportions.
 - AV1: libaom encodes, dav1d decodes.
+- Dithering lives in `CPixCodecs/palette.c`. libimagequant picks the palette and does Floyd–Steinberg;
+  other modes remap in C. Ordered/random/halftone mix the pixel's two palette colours along the line
+  between them (tone-preserving for any palette); `amount` pulls the threshold toward plain nearest-colour.
+  Lattice-Boltzmann (Hagenburg et al. 2009) is binary per channel, so it dithers on an even grid of
+  floor(cbrt(colors)) levels per channel instead of the libimagequant palette. Output is deterministic
+  (no random seeds that change between runs), which the live preview needs.
+- `PaletteOptions` decodes old presets that stored `dither` (0-1) as Floyd–Steinberg.
+- Xcode may need `xcodebuild -resolvePackageDependencies` (or a second build) to see new source files in the package.
 - Debug builds only the active arch (the local package only builds that one); Release is universal.
 - The preview always shows the decoded output of the real encoder, so artifacts are what ships.
 - Squoosh's UI shows some options inverted (WebP filter sharpness, AVIF effort = 10 - speed,
@@ -60,6 +68,7 @@ None. Signing/notarization credentials, when added, stay in the keychain (docume
 ## Status (2026-12-21)
 - Steps 1-3 done: codecs (incl. WebP v2), editor, Squoosh resize, presets, output/renaming, batch.
 - Gabriel has UI/UX issues to raise: review before step 4.
+- Dither modes (error diffusion, ordered, random, halftone, Lattice-Boltzmann) and wheel zoom done 2026-12-22.
 - Next: step 4, watch folders, app icon, About/licenses, signing and notarized releases.
 
 See README.md, RESTORE.md, ACKNOWLEDGEMENTS.md, docs/journal.md.

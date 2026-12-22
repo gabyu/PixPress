@@ -656,48 +656,4 @@ int pix_qoi_decode(const uint8_t *data, size_t size, pix_image *out) {
   return PIX_OK;
 }
 
-// ------------------------------------------------------------------ libimagequant
-
-int pix_imagequant_reduce(const uint8_t *rgba, int width, int height, int colors,
-                          float dither, uint8_t *out_rgba) {
-  if (!valid_rgba_args(rgba, width, height, out_rgba)) return PIX_ERR_ARGS;
-  if (colors < 2) colors = 2;
-  if (colors > 256) colors = 256;
-
-  const size_t count = (size_t)width * height;
-  int rc = PIX_ERR_CODEC;
-  liq_attr *attr = liq_attr_create();
-  liq_image *image = NULL;
-  liq_result *result = NULL;
-  uint8_t *indices = NULL;
-  if (!attr) return PIX_ERR_MEMORY;
-
-  if (liq_set_max_colors(attr, colors) != LIQ_OK) goto done;
-  image = liq_image_create_rgba(attr, rgba, width, height, 0);
-  if (!image) goto done;
-  if (liq_image_quantize(image, attr, &result) != LIQ_OK) goto done;
-  liq_set_dithering_level(result, dither < 0 ? 0 : (dither > 1 ? 1 : dither));
-
-  indices = malloc(count);
-  if (!indices) { rc = PIX_ERR_MEMORY; goto done; }
-  if (liq_write_remapped_image(result, image, indices, count) != LIQ_OK) goto done;
-
-  const liq_palette *palette = liq_get_palette(result);
-  for (size_t i = 0; i < count; i++) {
-    liq_color c = palette->entries[indices[i]];
-    out_rgba[i * 4 + 0] = c.r;
-    out_rgba[i * 4 + 1] = c.g;
-    out_rgba[i * 4 + 2] = c.b;
-    out_rgba[i * 4 + 3] = c.a;
-  }
-  rc = PIX_OK;
-
-done:
-  free(indices);
-  if (result) liq_result_destroy(result);
-  if (image) liq_image_destroy(image);
-  liq_attr_destroy(attr);
-  return rc;
-}
-
 const char *pix_imagequant_version(void) { return LIQ_VERSION_STRING; }

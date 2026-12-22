@@ -15,9 +15,7 @@ struct InspectorView: View {
                     ResizePanel(model: model)
                 }
                 InspectorSection(title: "Reduce palette", isEnabled: $model.settings.palette.enabled) {
-                    SliderRow(title: "Colors", value: $model.settings.palette.options.colors.double, range: 2...256)
-                    SliderRow(title: "Dithering", value: $model.settings.palette.options.dither.double,
-                              range: 0...1, step: 0.01, format: { String(format: "%.2f", $0) })
+                    PalettePanel(options: $model.settings.palette.options)
                 }
                 InspectorSection(title: "\(model.codec.displayName) options") {
                     codecPanel
@@ -213,5 +211,62 @@ private struct TargetSizePanel: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
+    }
+}
+
+/// Reduce palette: colour count, dither mode (grouped) and the controls that mode needs.
+private struct PalettePanel: View {
+    @Binding var options: PaletteOptions
+
+    var body: some View {
+        SliderRow(title: "Colors", value: $options.colors.double, range: 2...256)
+
+        HStack {
+            Text("Dithering").font(.system(size: 11.5)).foregroundStyle(Theme.textSecondary)
+            Spacer()
+            Picker("", selection: $options.mode) {
+                ForEach(DitherMode.Group.allCases) { group in
+                    if group == .plain {
+                        Text(DitherMode.none.displayName).tag(DitherMode.none)
+                        Divider()
+                    } else {
+                        Section(group.rawValue) {
+                            ForEach(DitherMode.modes(in: group)) { Text($0.displayName).tag($0) }
+                        }
+                    }
+                }
+            }
+            .labelsHidden()
+            .controlSize(.small)
+            .fixedSize()
+        }
+
+        if options.mode.hasAmount {
+            SliderRow(title: options.mode.amountLabel, value: $options.amount.double, range: 0...1, step: 0.01,
+                      format: { String(format: "%.2f", $0) })
+        }
+
+        if options.mode == .halftone {
+            SliderRow(title: "Dot size", value: $options.dotSize.double,
+                      range: Double(PaletteOptions.minDotSize)...32, format: { "\(Int($0.rounded())) px" })
+            SliderRow(title: "Angle", value: $options.angle.double, range: 0...90, step: 1,
+                      format: { "\(Int($0.rounded()))°" })
+            note("Dots are clearest with few colors.")
+        }
+
+        if options.mode == .latticeBoltzmann {
+            SliderRow(title: "Iterations", value: $options.iterations.double, range: 10...400, step: 10,
+                      help: "More iterations settle more pixels and look cleaner, but take longer.")
+            let levels = options.latticeLevels
+            note("Dithers each channel on an even grid: \(levels) levels, up to \(levels * levels * levels) colors. "
+                 + "Slow on large images.")
+        }
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 11))
+            .foregroundStyle(Theme.textSecondary)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }

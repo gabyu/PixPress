@@ -41,3 +41,13 @@
 - Zoom −/+ and ⌘+/⌘- step through fixed levels (5…3200%).
 - `SnapshotTests` renders views through a never-shown NSWindow (ImageRenderer draws AppKit controls and
   ScrollViews blank) and writes a PNG to the temp dir: a way to review layout without driving the live app.
+
+## 2026-12-22: wheel zoom and dither modes
+- Mouse wheel zooms toward the pointer; trackpad two-finger scroll still pans; ⌘/⌥ + scroll and pinch zoom.
+- Reduce palette gets dither modes in `palette.c`. Ordered modes first used a fixed spread and drifted in
+  tone with palettes that lack pure black/white; they now mix between the pixel's two nearest-line palette colours.
+- Lattice-Boltzmann implemented from the 2009 paper (3x3 stencil, BGK reference state, eq. 10). Converges in
+  about 200 iterations (unsettled pixels fall to ~7%, the rest gets a grey-value-preserving threshold).
+  The paper's method is greyscale and binary, so colour is done per channel on an even grid of levels.
+  Speed: about 3.7 s for 1 megapixel at 50 iterations in a debug build (release is much faster): slow on big photos.
+- `docs/dither-sheet.png`: sample sheet of every mode on a synthetic gradient.

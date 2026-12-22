@@ -263,13 +263,6 @@ public struct OxiPNGOptions: Sendable, Equatable, Codable {
     public init() {}
 }
 
-/// Squoosh's "Reduce palette" preprocessing step (libimagequant).
-public struct PaletteOptions: Sendable, Equatable, Codable {
-    public var colors = 256
-    public var dither: Float = 1.0
-    public init() {}
-}
-
 /// Encoder settings for one codec, as stored in presets.
 public enum EncoderSettings: Sendable, Equatable, Codable {
     case mozjpeg(MozJPEGOptions)
@@ -383,21 +376,6 @@ public enum PixCodecs {
             return Data(bytes: out, count: len)
         }
     }
-
-    /// Quantize to a palette (libimagequant), returning RGBA again, like Squoosh.
-    public static func reducePalette(_ image: RGBAImage, options: PaletteOptions) throws -> RGBAImage {
-        var result = [UInt8](repeating: 0, count: image.pixels.count)
-        let rc = image.pixels.withUnsafeBufferPointer { src in
-            result.withUnsafeMutableBufferPointer { dst in
-                pix_imagequant_reduce(src.baseAddress, Int32(image.width), Int32(image.height),
-                                      Int32(options.colors), options.dither, dst.baseAddress)
-            }
-        }
-        guard rc == Int32(PIX_OK) else { throw PixCodecError.paletteFailed }
-        return RGBAImage(width: image.width, height: image.height, pixels: result)
-    }
-
-    public static var imagequantVersion: String { String(cString: pix_imagequant_version()) }
 }
 
 // MARK: - Self test

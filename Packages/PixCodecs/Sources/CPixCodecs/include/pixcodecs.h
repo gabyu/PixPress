@@ -198,12 +198,43 @@ int pix_hqx_rgba(const uint8_t *src, uint32_t src_w, uint32_t src_h, uint32_t fa
 int pix_qoi_encode(const uint8_t *rgba, int width, int height, pix_buffer *out);
 int pix_qoi_decode(const uint8_t *data, size_t size, pix_image *out);
 
-// ------------------------------------------------------------------ libimagequant
+// ------------------------------------------------------------------ Reduce palette + dithering
 
-// Squoosh's "Reduce palette" step: quantize to `colors` (2-256) with Floyd-Steinberg
-// dithering `dither` (0-1), written back as RGBA into `out_rgba` (width*height*4 bytes).
-int pix_imagequant_reduce(const uint8_t *rgba, int width, int height, int colors,
-                          float dither, uint8_t *out_rgba);
+// How pixels are mapped onto the palette. Palettes come from libimagequant, except for
+// Lattice-Boltzmann, which dithers each channel on an even grid of levels.
+typedef enum {
+  PIX_DITHER_NONE = 0,
+  PIX_DITHER_FLOYD_STEINBERG,  // libimagequant's remapper; amount = dithering level
+  PIX_DITHER_STUCKI,
+  PIX_DITHER_ATKINSON,
+  PIX_DITHER_BAYER2,
+  PIX_DITHER_BAYER4,
+  PIX_DITHER_BAYER8,
+  PIX_DITHER_RANDOM,
+  PIX_DITHER_HALFTONE,         // clustered dots: dot_size px pitch, angle degrees
+  PIX_DITHER_LATTICE_BOLTZMANN // Hagenburg et al. 2009; iterations = max iterations
+} pix_dither_mode;
+
+typedef struct {
+  int colors;       // 2-256
+  int mode;         // pix_dither_mode
+  float amount;     // 0-1: error strength, or threshold spread for ordered/random/halftone
+  int dot_size;     // halftone cell size in px, 3 and up
+  float angle;      // halftone screen angle in degrees
+  int iterations;   // Lattice-Boltzmann iteration cap
+} pix_palette_options;
+
+void pix_palette_default_options(pix_palette_options *options);
+
+// Reduce `rgba` to a palette and write the dithered result (RGBA) into `out_rgba`
+// (width*height*4 bytes). Returns 0 on success.
+int pix_palette_reduce(const uint8_t *rgba, int width, int height,
+                       const pix_palette_options *options, uint8_t *out_rgba);
+
+// Threshold functions behind the ordered modes, exposed for tests. Each returns a value in [0, 1).
+float pix_bayer_threshold(int size, int x, int y);                        // size 2, 4 or 8
+float pix_halftone_threshold(int x, int y, float dot_size, float angle);  // clustered dot
+
 const char *pix_imagequant_version(void);
 
 #ifdef __cplusplus

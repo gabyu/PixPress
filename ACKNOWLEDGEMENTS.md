@@ -11,6 +11,14 @@ the full license texts ship in each project's repository at the pinned version.
 |---|---|---|
 | [Squoosh](https://github.com/GoogleChromeLabs/squoosh) by Google Chrome Labs | Apache-2.0 | Feature set, encoder option names and defaults, encoder setup logic mirrored in `Packages/PixCodecs/Sources/CPixCodecs/pixcodecs.c`. No Squoosh source is copied verbatim. |
 
+## Algorithms implemented in PixPress
+
+| Algorithm | Source |
+|---|---|
+| Lattice-Boltzmann dithering | K. Hagenburg, M. Breuß, O. Vogel, J. Weickert, M. Welk, "A Lattice Boltzmann Model for Rotationally Invariant Dithering", ISVC 2009 (implemented from the paper; no code copied) |
+| Floyd–Steinberg (via libimagequant), Stucki, Atkinson error diffusion; Bayer ordered dithering | Classic published kernels and matrices |
+| Clustered-dot halftone threshold, palette mixing for ordered modes | Written for PixPress |
+
 ## Codec libraries (statically linked)
 
 Versions are pinned in `scripts/codec-versions.sh` and `native/pix-rust/Cargo.toml`.
