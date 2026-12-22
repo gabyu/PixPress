@@ -53,7 +53,16 @@
 - `docs/dither-sheet.png`: sample sheet of every mode on a synthetic gradient.
 
 ## 2026-12-22: anti-alias for dither modes
-- Optional Gaussian smoothing after any dither mode (radius 0.3-4 px), alpha-aware, output full colour.
-  Presets store `antiAlias` and `smoothing`; older presets decode with it off.
+- (Replaced the same day, see the next entry.) Optional Gaussian smoothing after any dither mode.
 - Pipeline reports the resulting colour count; the Reduce palette panel shows it and the file size, live.
 - Mutation-checked the transparency test: breaking premultiplication makes it fail.
+
+## 2026-12-22: anti-alias becomes supersampling
+- Gabriel asked to replace the blur with: dither at 2x, then downscale to the target size. Removed the Gaussian
+  pass and the smoothing slider/setting (a stored `smoothing` key is ignored; `antiAlias` is kept).
+- Pipeline resizes the original straight to 2x the target (one resample), dithers at 2x, box-averages 2x2.
+- First attempt chose the palette from the 2x image: a fully transparent area came out at alpha 9 because the
+  Lanczos edge ramp dragged the palette entry. Palette now comes from the sharp target-size image.
+- Finding: supersampling cannot soften crisp, undithered edges (upscale + snap + average returns the input);
+  it only smooths dither patterns. Tests pin this.
+- Mutation-checked the dot-size scaling (breaking it fails the exactness and halftone tests).

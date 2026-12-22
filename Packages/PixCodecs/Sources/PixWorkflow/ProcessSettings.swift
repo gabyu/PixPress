@@ -103,12 +103,21 @@ public enum Pipeline {
     }
 
     /// Resize, then reduce the palette: the pixels handed to the encoder.
+    /// With anti-alias the original is resized straight to twice the target size, dithered there,
+    /// and averaged down to the target (one resample, not two).
     public static func prepare(_ source: RGBAImage, settings: ProcessSettings) throws -> RGBAImage {
-        var image = try resize(source, to: settings.resize)
-        if settings.palette.enabled {
-            image = try PixCodecs.reducePalette(image, options: settings.palette.options)
+        guard settings.palette.enabled else { return try resize(source, to: settings.resize) }
+        guard settings.palette.options.antiAlias else {
+            return try PixCodecs.reducePalette(try resize(source, to: settings.resize), options: settings.palette.options)
         }
-        return image
+        let r = settings.resize
+        let small = try resize(source, to: r)   // the sharp target-size picture the palette is chosen from
+        let target = (small.width, small.height)
+        let big = try PixCodecs.resize(source, width: target.0 * 2, height: target.1 * 2,
+                                       method: r.enabled ? r.method : .lanczos3,
+                                       premultiply: r.enabled ? r.premultiplyAlpha : true,
+                                       linearRGB: r.enabled ? r.linearRGB : true)
+        return try PixCodecs.reducePaletteSupersampled(big, paletteFrom: small, options: settings.palette.options)
     }
 
     /// Encode with `settings`; with `targetBytes`, search the highest quality that fits first.

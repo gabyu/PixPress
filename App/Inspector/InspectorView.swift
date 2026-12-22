@@ -270,12 +270,10 @@ private struct PalettePanel: View {
 
     @ViewBuilder private var antiAliasControls: some View {
         ToggleRow(title: "Anti-alias", isOn: $options.antiAlias,
-                  help: "Smooths the dithered result into full color. The picture is no longer indexed, so the file can be larger.")
+                  help: "Dithers at twice the size, then scales down to the target size.")
         if options.antiAlias {
-            SliderRow(title: "Smoothing", value: $options.smoothing.double,
-                      range: Double(PaletteOptions.smoothingRange.lowerBound)...Double(PaletteOptions.smoothingRange.upperBound),
-                      step: 0.1, format: { String(format: "%.1f px", $0) })
-            note("Full color, not indexed: the file can be larger.")
+            note("Dithers at 2× size, then scales down: smoother, but full color (not indexed), so the file can be "
+                 + "larger, and about 4× the work.")
         }
     }
 

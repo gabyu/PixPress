@@ -222,8 +222,6 @@ typedef struct {
   int dot_size;     // halftone cell size in px, 3 and up
   float angle;      // halftone screen angle in degrees
   int iterations;   // Lattice-Boltzmann iteration cap
-  int anti_alias;   // nonzero: smooth the dithered result (output is full colour, not indexed)
-  float smooth_radius; // Gaussian sigma in pixels for anti_alias, 0.3-4
 } pix_palette_options;
 
 void pix_palette_default_options(pix_palette_options *options);
@@ -233,9 +231,19 @@ void pix_palette_default_options(pix_palette_options *options);
 int pix_palette_reduce(const uint8_t *rgba, int width, int height,
                        const pix_palette_options *options, uint8_t *out_rgba);
 
+// Like pix_palette_reduce, but the palette is chosen from `palette_rgba` (any size) and `rgba` is
+// dithered onto it. Used for anti-alias: palette from the sharp image, dithering at 2x size.
+int pix_palette_reduce_with_source(const uint8_t *palette_rgba, int palette_width, int palette_height,
+                                   const uint8_t *rgba, int width, int height,
+                                   const pix_palette_options *options, uint8_t *out_rgba);
+
 // Threshold functions behind the ordered modes, exposed for tests. Each returns a value in [0, 1).
 float pix_bayer_threshold(int size, int x, int y);                        // size 2, 4 or 8
 float pix_halftone_threshold(int x, int y, float dot_size, float angle);  // clustered dot
+
+// Anti-alias support: shrink an image to exactly half size (dst is dst_width x dst_height, src is
+// twice that) by averaging each 2x2 block, weighting colour by alpha so transparent pixels add no colour.
+int pix_box_downscale2(const uint8_t *src, int dst_width, int dst_height, uint8_t *dst);
 
 // Number of distinct RGB values among pixels that are not fully transparent.
 int pix_count_colors(const uint8_t *rgba, int width, int height);

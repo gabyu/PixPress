@@ -43,6 +43,8 @@ final class LivePreviewTests: XCTestCase {
         try await waitUntil("anti-aliased preview") { (model.result?.colorCount ?? 0) > 50 && !model.isEncoding }
         let smooth = try XCTUnwrap(model.result)
         XCTAssertGreaterThan(smooth.data.count, indexed.data.count, "full colour should cost bytes")
+        XCTAssertEqual(smooth.width, indexed.width, "scaled back to the target size")
+        XCTAssertEqual(smooth.preview.width, indexed.preview.width)
         XCTAssertEqual(smooth.settings.palette.options.antiAlias, true)
 
         // Showing the result in the panel: colors and file size appear under the palette controls.
@@ -64,10 +66,8 @@ final class LivePreviewTests: XCTestCase {
         var s = ProcessSettings(encoder: .defaults(for: .oxipng))
         s.palette.enabled = true
         s.palette.options.antiAlias = true
-        s.palette.options.smoothing = 2.2
         model.apply(Preset(name: "Soft", settings: s))
         XCTAssertTrue(model.settings.palette.options.antiAlias)
-        XCTAssertEqual(model.settings.palette.options.smoothing, 2.2, accuracy: 1e-6)
         XCTAssertFalse(model.isModified)
         model.settings.palette.options.antiAlias = false
         XCTAssertTrue(model.isModified, "toggling it counts as changing the preset")

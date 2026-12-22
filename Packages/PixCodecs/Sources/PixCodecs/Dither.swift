@@ -87,12 +87,9 @@ public struct PaletteOptions: Sendable, Equatable, Codable {
     public var angle: Float = 45
     /// Lattice-Boltzmann iteration cap: more is cleaner and slower.
     public var iterations = 120
-    /// Smooth the dithered result into full colour (no longer indexed, so files can be larger).
+    /// Dither at twice the size, then scale down to the target size. Smoother, but the result is full
+    /// colour (no longer indexed), so files can be larger, and it takes about four times the work.
     public var antiAlias = false
-    /// Smoothing strength: Gaussian sigma in pixels.
-    public var smoothing: Float = 1.0
-
-    public static let smoothingRange: ClosedRange<Float> = 0.3...4
 
     public init() {}
 
@@ -107,7 +104,7 @@ public struct PaletteOptions: Sendable, Equatable, Codable {
     }
 
     // Presets written before dither modes existed stored `dither` (0-1, Floyd–Steinberg level).
-    private enum CodingKeys: String, CodingKey { case colors, mode, amount, dotSize, angle, iterations, dither, antiAlias, smoothing }
+    private enum CodingKeys: String, CodingKey { case colors, mode, amount, dotSize, angle, iterations, dither, antiAlias }
 
     public init(from decoder: Decoder) throws {
         self.init()
@@ -124,7 +121,6 @@ public struct PaletteOptions: Sendable, Equatable, Codable {
         angle = try c.decodeIfPresent(Float.self, forKey: .angle) ?? angle
         iterations = try c.decodeIfPresent(Int.self, forKey: .iterations) ?? iterations
         antiAlias = try c.decodeIfPresent(Bool.self, forKey: .antiAlias) ?? false   // older presets: off
-        smoothing = try c.decodeIfPresent(Float.self, forKey: .smoothing) ?? smoothing
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -136,29 +132,63 @@ public struct PaletteOptions: Sendable, Equatable, Codable {
         try c.encode(angle, forKey: .angle)
         try c.encode(iterations, forKey: .iterations)
         try c.encode(antiAlias, forKey: .antiAlias)
-        try c.encode(smoothing, forKey: .smoothing)
     }
 
     var c: pix_palette_options {
         pix_palette_options(colors: Int32(colors), mode: mode.cValue, amount: amount,
                             dot_size: Int32(max(Self.minDotSize, dotSize)), angle: angle,
-                            iterations: Int32(iterations), anti_alias: antiAlias ? 1 : 0,
-                            smooth_radius: min(max(smoothing, Self.smoothingRange.lowerBound), Self.smoothingRange.upperBound))
+                            iterations: Int32(iterations))
     }
 }
 
 extension PixCodecs {
     /// Reduce to at most `options.colors` colours and dither with `options.mode`, returning RGBA.
+    /// With `options.antiAlias` the image is dithered at twice the size and averaged back down,
+    /// so the result is full colour rather than indexed.
     public static func reducePalette(_ image: RGBAImage, options: PaletteOptions) throws -> RGBAImage {
+        guard options.antiAlias else { return try reducePalette(image, paletteFrom: image, options: options) }
+        let big = try resize(image, width: image.width * 2, height: image.height * 2, method: .lanczos3,
+                             premultiply: true, linearRGB: true)
+        return try reducePaletteSupersampled(big, paletteFrom: image, options: options)
+    }
+
+    /// Dither `image` onto a palette chosen from `palette` (usually the same picture, or its
+    /// sharp target-size version when `image` is a supersampled copy).
+    public static func reducePalette(_ image: RGBAImage, paletteFrom palette: RGBAImage,
+                                     options: PaletteOptions) throws -> RGBAImage {
         var result = [UInt8](repeating: 0, count: image.pixels.count)
         var c = options.c
-        let rc = image.pixels.withUnsafeBufferPointer { src in
-            result.withUnsafeMutableBufferPointer { dst in
-                pix_palette_reduce(src.baseAddress, Int32(image.width), Int32(image.height), &c, dst.baseAddress)
+        let rc = palette.pixels.withUnsafeBufferPointer { pal in
+            image.pixels.withUnsafeBufferPointer { src in
+                result.withUnsafeMutableBufferPointer { dst in
+                    pix_palette_reduce_with_source(pal.baseAddress, Int32(palette.width), Int32(palette.height),
+                                                   src.baseAddress, Int32(image.width), Int32(image.height),
+                                                   &c, dst.baseAddress)
+                }
             }
         }
         guard rc == Int32(PIX_OK) else { throw PixCodecError.paletteFailed }
         return RGBAImage(width: image.width, height: image.height, pixels: result)
+    }
+
+    /// Anti-aliased palette reduction. `big` is the picture at twice the target size (so the pipeline
+    /// can resize the original straight to 2×); the palette is chosen from `small`, the picture at
+    /// the target size. Dithers `big`, then averages 2×2 blocks down to `small`'s size.
+    public static func reducePaletteSupersampled(_ big: RGBAImage, paletteFrom small: RGBAImage,
+                                                 options: PaletteOptions) throws -> RGBAImage {
+        guard big.width == small.width * 2, big.height == small.height * 2 else { throw PixCodecError.invalidArguments }
+        var scaled = options
+        scaled.dotSize = options.dotSize * 2   // dot size is in final pixels, the dithering runs at 2×
+        let dithered = try reducePalette(big, paletteFrom: small, options: scaled)
+        let w = small.width, h = small.height
+        var out = [UInt8](repeating: 0, count: w * h * 4)
+        let rc = dithered.pixels.withUnsafeBufferPointer { src in
+            out.withUnsafeMutableBufferPointer { dst in
+                pix_box_downscale2(src.baseAddress, Int32(w), Int32(h), dst.baseAddress)
+            }
+        }
+        guard rc == Int32(PIX_OK) else { throw PixCodecError.paletteFailed }
+        return RGBAImage(width: w, height: h, pixels: out)
     }
 
     public static var imagequantVersion: String { String(cString: pix_imagequant_version()) }
