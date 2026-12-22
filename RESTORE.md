@@ -33,7 +33,15 @@ xcodebuild -project PixPress.xcodeproj -scheme PixPress -configuration Debug bui
 ```
 
 ## Secrets and config
-None to build and run. To distribute the app (`scripts/release.sh`), both from the Apple Developer account (paid):
+None to build and run.
+
+To publish updates: Sparkle's private signing key (keychain, account `com.gabyu.PixPress`). Without it, installed copies
+can never update again, so keep a copy in 1Password. `generate_keys` is in
+`build/release/DerivedData/SourcePackages/artifacts/sparkle/Sparkle/bin/` after a release build:
+- save: `generate_keys --account com.gabyu.PixPress -x key.txt`, store its content in 1Password, delete the file;
+- restore: `generate_keys --account com.gabyu.PixPress -f key.txt`, then delete the file.
+
+To distribute the app (`scripts/release.sh`), both from the Apple Developer account (paid):
 - a "Developer ID Application" certificate in the keychain (Xcode ▸ Settings ▸ Accounts ▸ Manage Certificates);
 - a notarytool profile: `xcrun notarytool store-credentials pixpress`, then `NOTARY_PROFILE=pixpress scripts/release.sh`.
 

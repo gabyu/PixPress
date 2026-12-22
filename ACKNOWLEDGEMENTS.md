@@ -19,6 +19,12 @@ the full license texts ship in each project's repository at the pinned version.
 | Floyd–Steinberg (via libimagequant), Stucki, Atkinson error diffusion; Bayer ordered dithering | Classic published kernels and matrices |
 | Clustered-dot halftone threshold, palette mixing for ordered modes | Written for PixPress |
 
+## Automatic updates
+
+| Library | Version | License |
+|---|---|---|
+| [Sparkle](https://github.com/sparkle-project/Sparkle) | 2.11.0 | MIT and others (see its LICENSE) |
+
 ## Codec libraries (statically linked)
 
 Versions are pinned in `scripts/codec-versions.sh` and `native/pix-rust/Cargo.toml`.

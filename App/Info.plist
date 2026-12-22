@@ -36,5 +36,9 @@
 	<string>1.0</string>
 	<key>CFBundleVersion</key>
 	<string>1</string>
+	<key>SUFeedURL</key>
+	<string>https://github.com/gabyu/PixPress/releases/latest/download/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>31/8retxbZ0D7052eIZ8tt/q+NV17+hKNJexSrHYb6E=</string>
 </dict>
 </plist>

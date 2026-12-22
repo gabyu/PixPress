@@ -130,7 +130,10 @@ private struct AppCommands: Commands {
     @Binding var mode: AppMode
 
     var body: some Commands {
-        CommandGroup(replacing: .appInfo) { AboutButton() }
+        CommandGroup(replacing: .appInfo) {
+            AboutButton()
+            CheckForUpdatesButton()
+        }
         CommandGroup(replacing: .newItem) {
             Button("Open Image…") { mode = .editor; editor.showOpenPanel() }
                 .keyboardShortcut("o")

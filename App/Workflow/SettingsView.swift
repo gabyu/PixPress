@@ -15,6 +15,8 @@ struct SettingsView: View {
                 .tabItem { Label("Output", systemImage: "folder") }
             BatchSettingsView(settings: settings, store: store)
                 .tabItem { Label("Batch", systemImage: "square.stack.3d.up") }
+            UpdateSettingsView()
+                .tabItem { Label("Updates", systemImage: "arrow.triangle.2.circlepath") }
         }
         .frame(width: 560, height: 600)
     }

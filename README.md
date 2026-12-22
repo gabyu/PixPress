@@ -9,7 +9,7 @@ file renaming templates.
 
 > **Status (2026-12-22): step 4.** Editor with split compare and every Squoosh
 > option (including WebP v2 and Squoosh's resize filters), presets, output folder, renaming
-> templates, a batch queue, watch folders and two-version compare. No public download yet: signed releases come next.
+> templates, a batch queue, watch folders and two-version compare. Download it from the [releases](https://github.com/gabyu/PixPress/releases/latest); it is not signed by Apple yet, so macOS asks you to allow it once (steps in the release notes).
 
 ![PixPress editor](docs/step2-editor.jpg)
 

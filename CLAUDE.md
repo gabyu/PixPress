@@ -76,15 +76,22 @@ Runs locally as a Mac app; no server.
   ASSUMPTION: distribution is direct download, not the Mac App Store (not decided yet).
 
 ## Deploy
-`scripts/release.sh` makes `build/release/PixPress-<version>.dmg` (Developer ID and notarization when set up, see
-RESTORE.md; ad hoc otherwise). It publishes nothing. Do not create releases, tags or notarize without Gabriel's go-ahead. Never force-push.
+Release = GitHub release `v<version>` with two assets: `PixPress-<version>.dmg` and `appcast.xml`, both made by
+`scripts/release.sh` (steps in its header). The script publishes nothing. Do not create releases, tags or notarize
+without Gabriel's go-ahead. Never force-push.
+- Updates: Sparkle (`App/Updates/Updater.swift`). Installed copies read `releases/latest/download/appcast.xml`, so every
+  release needs its `appcast.xml`, must not be a draft or pre-release, and needs a higher `CURRENT_PROJECT_VERSION`.
+- Never change `SUPublicEDKey`: ad hoc installs could no longer update.
+- Ad hoc builds use `App/PixPress-adhoc.entitlements` (library validation off), or Sparkle.framework does not load.
+  `scripts/sign-app.sh` uses `App/PixPress.entitlements` (validation on) with a Developer ID.
 
 ## Secrets
-None. Signing/notarization credentials, when added, stay in the keychain (documented in RESTORE.md).
+Sparkle's private signing key: login keychain, service "https://sparkle-project.org", account "com.gabyu.PixPress".
+Never export it into the repo. Notarization credentials, when added, stay in the keychain too (RESTORE.md).
 
 ## Status (2026-12-22)
-- Steps 1-4 done: codecs, editor, presets, batch, two-version compare, watch folders, icon, About, DMG script.
-- Not done: Developer ID signing, notarization and a first GitHub release (needs Gabriel's certificate and go-ahead).
-- Never checked by hand in the live app by Claude: pointer shapes, watch folder sheet, About window.
+- Steps 1-4 done, plus automatic updates (Sparkle), tested from one ad hoc build to the next.
+- 0.1.0 is released unsigned, for a few of Gabriel's contacts. A public release waits for a Developer ID certificate.
+- Never checked by hand in the live app by Claude: pointer shapes, watch folder sheet, About and update windows.
 
 See README.md, RESTORE.md, ACKNOWLEDGEMENTS.md, docs/journal.md.

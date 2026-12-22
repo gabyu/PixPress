@@ -9,7 +9,7 @@ final class AboutTests: XCTestCase {
         let names = Set(entries.map(\.name))
         XCTAssertEqual(names.count, entries.count)
         for name in ["PixPress", "Squoosh", "MozJPEG", "libwebp", "libwebp2", "libavif", "libaom", "dav1d", "libjxl", "Brotli",
-                     "Highway", "skcms", "libimagequant", "QOI", "oxipng", "resize", "hqx", "zopfli"] {
+                     "Highway", "skcms", "libimagequant", "QOI", "oxipng", "resize", "hqx", "zopfli", "Sparkle"] {
             XCTAssertTrue(names.contains(name), name)
         }
         for e in entries { XCTAssertNotNil(URL(string: e.url), e.name) }

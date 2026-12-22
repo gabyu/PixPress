@@ -14,6 +14,9 @@ settings:
 packages:
   PixCodecs:
     path: Packages/PixCodecs
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    exactVersion: 2.11.0
 targets:
   PixPress:
     type: application
@@ -25,9 +28,12 @@ targets:
         product: PixCodecs
       - package: PixCodecs
         product: PixWorkflow
+      - package: Sparkle
     info:
       path: App/Info.plist
       properties:
+        SUFeedURL: https://github.com/gabyu/PixPress/releases/latest/download/appcast.xml
+        SUPublicEDKey: 31/8retxbZ0D7052eIZ8tt/q+NV17+hKNJexSrHYb6E=
         CFBundleDocumentTypes:
           - CFBundleTypeName: Image
             CFBundleTypeRole: Viewer
@@ -48,7 +54,7 @@ targets:
         ENABLE_HARDENED_RUNTIME: YES
         CODE_SIGN_STYLE: Automatic
         CODE_SIGN_IDENTITY: "-"
-        CODE_SIGN_ENTITLEMENTS: App/PixPress.entitlements
+        CODE_SIGN_ENTITLEMENTS: App/PixPress-adhoc.entitlements  # scripts/sign-app.sh picks the one for Developer ID
         ARCHS: "$(ARCHS_STANDARD)"
     scheme:
       testTargets: [PixPressTests]

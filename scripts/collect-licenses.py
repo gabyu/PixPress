@@ -45,6 +45,8 @@ add("Highway", "Apache-2.0 or BSD-3-Clause", "https://github.com/google/highway"
     src("libjxl/third_party/highway/LICENSE-BSD3"))
 add("skcms", "BSD-3-Clause", "https://skia.googlesource.com/skcms", src("libjxl/third_party/skcms/LICENSE"))
 add("libimagequant", "GPL-3.0-or-later", "https://github.com/ImageOptim/libimagequant", src("libimagequant/COPYRIGHT"))
+sparkle = glob.glob(os.path.join(ROOT, "build/**/SourcePackages/artifacts/sparkle/Sparkle/LICENSE"), recursive=True)
+add("Sparkle", "MIT and others", "https://github.com/sparkle-project/Sparkle", read(sparkle[0]))
 qoi = read(glob.glob(os.path.join(ROOT, "Packages/PixCodecs/Sources/**/qoi.h"), recursive=True)[0])
 mit = "\n".join(src("libjxl/third_party/brotli/LICENSE").split("\n")[1:]).strip()
 add("QOI", "MIT", "https://github.com/phoboslab/qoi",

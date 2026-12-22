@@ -1,10 +1,14 @@
 #!/bin/bash
-# Builds build/release/PixPress-<version>.dmg: universal Release app, signed, notarized when possible.
+# Builds build/release/PixPress-<version>.dmg (universal Release app, signed, notarized when possible) and
+# build/release/appcast.xml, the feed that tells installed copies about it. Both go on the GitHub release v<version>.
+# Before each release, raise MARKETING_VERSION and CURRENT_PROJECT_VERSION in project.yml and write
+# docs/releases/<version>.md: Sparkle only offers a higher CURRENT_PROJECT_VERSION.
 #
 #   scripts/release.sh
 #
 # Signing uses the "Developer ID Application" certificate in the keychain; without one the app is signed
-# ad hoc, which is fine on this Mac only (Gatekeeper blocks it elsewhere).
+# ad hoc, and people have to allow it in System Settings the first time (Gatekeeper).
+# The appcast is signed with the Sparkle key "com.gabyu.PixPress" from the login keychain (see RESTORE.md).
 # Notarization runs when NOTARY_PROFILE names a profile saved with `xcrun notarytool store-credentials`.
 # This script publishes nothing.
 set -euo pipefail
@@ -31,14 +35,8 @@ ditto "$DERIVED/Build/Products/Release/PixPress.app" "$APP"
 cp LICENSE "$STAGE/LICENSE.txt"
 ln -s /Applications "$STAGE/Applications"
 
-if [[ -n "$IDENTITY" ]]; then
-  echo "Signing as: $IDENTITY"
-  codesign --force --options runtime --timestamp --entitlements App/PixPress.entitlements --sign "$IDENTITY" "$APP"
-else
-  echo "No Developer ID certificate: ad hoc signature, for this Mac only."
-  codesign --force --options runtime --entitlements App/PixPress.entitlements --sign - "$APP"
-fi
-codesign --verify --strict --deep "$APP"
+echo "Signing as: ${IDENTITY:-ad hoc (no Developer ID certificate)}"
+scripts/sign-app.sh "$APP" "${IDENTITY:--}"
 
 VERSION=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$APP/Contents/Info.plist")
 DMG="$OUT/PixPress-$VERSION.dmg"
@@ -57,5 +55,19 @@ if [[ -n "${NOTARY_PROFILE:-}" ]]; then
   xcrun stapler staple "$DMG"
   spctl --assess --type open --context context:primary-signature --verbose "$DMG"
 fi
+
+NOTES="docs/releases/$VERSION.md"
+[[ -f "$NOTES" ]] || { echo "Missing $NOTES" >&2; exit 1; }
+FEED=$(mktemp -d)
+trap 'rm -rf "$STAGE" "$FEED"' EXIT
+cp "$DMG" "$FEED/"
+cp "$NOTES" "$FEED/PixPress-$VERSION.md"
+"$DERIVED/SourcePackages/artifacts/sparkle/Sparkle/bin/generate_appcast" --account com.gabyu.PixPress \
+  --download-url-prefix "https://github.com/gabyu/PixPress/releases/download/v$VERSION/" \
+  --link "https://github.com/gabyu/PixPress" --embed-release-notes "$FEED"
+grep -q 'sparkle:edSignature=' "$FEED/appcast.xml" || { echo "The appcast is not signed." >&2; exit 1; }
+cp "$FEED/appcast.xml" "$OUT/appcast.xml"
+
 (cd "$OUT" && shasum -a 256 "$(basename "$DMG")")
 echo "$DMG"
+echo "$OUT/appcast.xml"

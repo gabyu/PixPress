@@ -103,3 +103,5 @@
   texts, and `scripts/release.sh`. The keychain only has an "Apple Development" certificate, so the DMG is ad hoc.
 - Icon redone after Gabriel's feedback: the smiling picture was rejected; three proposals (`docs/icons`), the flat one
   chosen with a glass bolt and a slim relief (`scripts/make-icon.swift`). No heavy shadows, nothing like proposal 3.
+- Automatic updates with Sparkle 2.11.0. Tested with two ad hoc builds and a local feed: the update installs on quit.
+  macOS refuses to load Sparkle in an ad hoc hardened app, hence `PixPress-adhoc.entitlements`.
