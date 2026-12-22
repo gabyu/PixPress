@@ -105,3 +105,9 @@
   chosen with a glass bolt and a slim relief (`scripts/make-icon.swift`). No heavy shadows, nothing like proposal 3.
 - Automatic updates with Sparkle 2.11.0. Tested with two ad hoc builds and a local feed: the update installs on quit.
   macOS refuses to load Sparkle in an ad hoc hardened app, hence `PixPress-adhoc.entitlements`.
+
+## 2026-12-22: README becomes a presentation page
+- The user guide moved to `docs/guide.md`; build steps, code layout and roadmap to `docs/building.md`.
+- Size figures: Gabriel's Unsplash demo photo (1,292,326 bytes, 1907×2857) through `Pipeline.run` at each codec's defaults:
+  MozJPEG 619,120, JPEG XL 541,404, WebP 515,412, AVIF 323,706 bytes. Dither tiles: 560 px wide, 8 colors.
+  The page's WebP images were encoded by PixPress too. The photo itself is not in the repo at full size.

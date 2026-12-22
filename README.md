@@ -1,110 +1,83 @@
+<div align="center">
+
+<img src="docs/readme/icon.png" width="128" alt="PixPress icon">
+
 # PixPress
 
-A native macOS image optimizer with Squoosh-grade codecs.
+**Smaller images. Same good looks. All on your Mac.**
 
-PixPress brings the encoders and controls of Google's [Squoosh](https://squoosh.app)
-to a fast, native SwiftUI app with a pro dark interface, and adds the batch tools a
-desktop app should have: presets, watch folders, a default output folder and
-file renaming templates.
+Squoosh's best encoders in a native Mac app, with a live preview,<br>and the batch tools to do a whole folder at once.
 
-> **Status (2026-12-22): step 4.** Editor with split compare and every Squoosh
-> option (including WebP v2 and Squoosh's resize filters), presets, output folder, renaming
-> templates, a batch queue, watch folders and two-version compare. Download it from the [releases](https://github.com/gabyu/PixPress/releases/latest); it is not signed by Apple yet, so macOS asks you to allow it once (steps in the release notes).
+[**Download for macOS**](https://github.com/gabyu/PixPress/releases/latest) · [User guide](docs/guide.md) · [Share an idea](https://github.com/gabyu/PixPress/issues)
 
-![PixPress editor](docs/step2-editor.jpg)
+macOS 14 or later · Apple silicon and Intel · Free and open source
 
-## Goals
+<img src="docs/readme/hero.webp" alt="The PixPress editor: the original photo on the left, an 8-color halftone version on the right, and the settings panel">
 
-- **Squoosh-parity codecs and options**: MozJPEG, WebP, AVIF, JPEG XL, OxiPNG, QOI,
-  plus palette reduction (libimagequant) and resize, each with the same options and
-  defaults as Squoosh. WebP v2 once it builds cleanly (experimental upstream).
-- **Live preview** of the encoded result as settings change.
-- **Split compare**: draggable before/after divider, zoom and pan in sync, size and
-  savings readout for each side.
-- **Target file size**: search the quality setting that lands under a byte budget.
-- **Presets**: save the current setup as a preset, update an existing one, and
-  organize them (rename, duplicate, reorder, group, import/export).
-- **Default output folder** that you choose once.
-- **Renaming templates** for output files (for example `{name}-{codec}-{width}w`),
-  with overwrite / skip / auto-number rules.
-- **Watch folders**: pick folders, assign a preset to each, and new images are
-  optimized automatically.
-- **Batch queue** for many files at once, with per-file results.
-- **Pro dark UI** in the spirit of Adobe and Meta's creative tools, and a friendly,
-  original app icon.
+</div>
 
-## Requirements
+## See what you save, before you save
 
-- macOS 14 Sonoma or later (Apple silicon or Intel; the app is universal).
-- To build: Xcode 16+, XcodeGen, and the codec toolchain listed in [RESTORE.md](RESTORE.md).
+Every change you make is encoded for real, and the preview shows the actual result. Drag the divider across the image, zoom in on the details, and stop when it looks right.
 
-## Build
+<img src="docs/readme/codecs.webp" alt="The same detail at 100%: original 1.29 MB, MozJPEG 619 KB, AVIF 324 KB">
 
-```bash
-scripts/build-codecs.sh          # once: builds the native codecs (~15-30 min)
-xcodegen generate                # creates PixPress.xcodeproj from project.yml
-xcodebuild -project PixPress.xcodeproj -scheme PixPress -configuration Debug build
-```
+One photo, 1907 × 2857 pixels, each format at its default settings:
 
-Or open `PixPress.xcodeproj` in Xcode after `xcodegen generate` and press Run.
+| Format | File size | Saved |
+|---|--:|--:|
+| Original JPEG | 1.29 MB | |
+| MozJPEG, quality 75 | 619 KB | 52% |
+| JPEG XL, quality 75 | 541 KB | 58% |
+| WebP, quality 75 | 515 KB | 60% |
+| **AVIF, quality 50** | **324 KB** | **75%** |
 
-## Using the editor
+<sub>Measured with PixPress's own encoders. Quality scales differ between formats, so the same number does not mean the same look. Your images will give other results: that is what the preview is for.</sub>
 
-- Open with ⌘O, drop a file on the window, or drop it on the Dock icon.
-- Drag the round handle to move the split. Drag the image to pan, scroll to pan,
-  ⌘- or ⌥-scroll or pinch to zoom. mouse wheel zooms toward the pointer (trackpad two-finger scroll pans), ⌘0 fits, ⌘1 is true 1:1 (one image pixel per screen pixel, the 1:1 button), ⌘+ / ⌘- (and the − / + buttons) step through 5, 10, 12.5, 15, 20, 25, 30, 33.3, 40, 50, 60, 66.6, 70, 75, 80, 90, 100, 125, 150, 200, 300, 400, 600, 800, 1200, 1600, 2400, 3200%.
-- Target size (off by default): turn it on, then drag the "Fit under" bar (left = current size, right = smaller) and release; PixPress finds the highest quality under it. You can also type a size in KB and press Return.
-- Export with the button at the bottom right or ⌘S: saved to the output folder with your file-name template (Settings, ⌘,).
-  ⇧⌘S asks where to save. The Codec Check window is in the Help menu.
-- Compare two versions (⌘D, or the switch at the top of the inspector): the left side gets its own format and
-  settings instead of showing the original. Click a side's label, or Left / Right, to choose which one the
-  inspector and Export work on. Zoom and pan stay shared.
-- Reduce palette: pick the number of colors and, if you want, a dithering mode (none by default). Floyd–Steinberg, Stucki and
-  Atkinson diffuse the error; Bayer 2×2/4×4/8×8 and random noise use thresholds; Halftone makes
-  clustered dots (dot size 3 px and up, any angle); Lattice-Boltzmann is a slow, edge-keeping method
-  that dithers each channel on an even grid (colors → levels² per channel: 8, 27, 64, 125, 216).
-  Sliders: error strength or spread, dot size and angle, iterations. Everything updates the live preview.
-- Presets: the menu at the top of the inspector applies a preset; the ⋯ button saves the
-  current setup as a new preset, updates or reverts the active one, or opens Manage Presets (⇧⌘P).
-  A dot means the settings changed since the preset was applied.
-- Watch folders (⌥⌘3): drop a folder in, pick a preset and where results go. New images are optimized as they
-  arrive (also those added while PixPress was closed); images already there are left alone unless you choose
-  "Optimize Images Already There" in the ⋯ menu. Files still being copied wait until they are complete, and
-  images made by PixPress are never used as input. It runs while PixPress is open, even with its window closed.
-- Batch (⌥⌘2): drop files or folders, pick a preset or the editor's settings, press Start (⌘↩).
-- File names: tokens `{name} {ext} {codec} {preset} {width} {height} {quality} {date} {time} {n}`.
-  PixPress never overwrites the original image.
+## What's inside
 
-## Layout
+- **The encoders that make Squoosh great.** MozJPEG, WebP, AVIF, JPEG XL, OxiPNG, QOI and the experimental WebP 2, with the same options and defaults. Resizing is there too.
+- **Target size.** Need it under 300 KB? Say so, and PixPress finds the highest quality that fits.
+- **Presets.** Save a setup you like, then rename, group, reorder, import and export your collection.
+- **Batch.** Drop in files or whole folders, pick a preset, press Start.
+- **Watched folders.** Choose a folder and a preset. While PixPress is open, new images are optimized as they arrive.
+- **Your names, your folder.** Set a default output folder and name files with templates such as `{name}-{codec}-{width}w`.
+- **Safe with your originals.** PixPress never overwrites the source image, and your images never leave your Mac.
+- **Automatic updates.** New versions install from inside the app.
 
-| Path | What |
-|---|---|
-| `App/Engine/` | Image loading, resize, palette, encode pipeline, target-size search |
-| `App/Editor/` | Editor window: model, split compare canvas, status bar |
-| `App/Inspector/` | Right panel and the per-codec option panels |
-| `App/Components/` | Theme, shared controls, codec check window |
-| `App/Workflow/` | Presets store and manager, settings window, app settings |
-| `App/Watch/` | Watched folders: loop, file events, view |
-| `App/Batch/` | Batch queue model and view |
-| `Packages/PixCodecs/Sources/PixWorkflow/` | Presets, file naming, output paths, encode pipeline (no UI, tested) |
-| `Tests/PixPressTests/` | App tests: batch processing on disk |
-| `Packages/PixCodecs/` | Swift package: C shim + Swift API over the codecs |
-| `native/pix-rust/` | Rust crate exposing OxiPNG, resize and hqx through a C ABI |
-| `scripts/build-codecs.sh` | Builds all codecs into `Packages/PixCodecs/Artifacts/PixCodecsNative.xcframework` |
-| `scripts/codec-versions.sh` | Pinned codec versions |
-| `project.yml` | XcodeGen spec (the `.xcodeproj` is generated) |
+### Can't decide? Compare two versions
 
-## Roadmap
+Give each side its own format and settings, then judge them on the same image, at the same zoom.
 
-1. **Foundation** (done): repo, codec build, PixCodecs package, codec check window.
-2. **Editor** (done): open/drop an image, codec picker with full option panels, resize, reduce palette, live preview, split compare, target size, export.
-3. **Workflow** (done): presets (save, update, revert, group, reorder, duplicate, import/export), output folder, renaming templates, conflict rules, batch queue.
-4. **Automation and polish** (done, except notarized releases): two-version compare, watch folders, app icon, About window with licenses, DMG script. Notarizing needs a Developer ID certificate.
+<img src="docs/readme/compare.webp" alt="Comparing MozJPEG at 619 KB on the left with AVIF at 324 KB on the right">
 
-Not planned: Squoosh's "vector" resize method only applies to SVG sources, which PixPress does not open.
+### Fewer colors, more character
 
-## License
+Reduce an image to a handful of colors and choose how they mix. There are nine dithering modes, from classic Floyd–Steinberg to halftone dots with adjustable size and angle. Here are five of them, plus no dithering, at 8 colors:
 
-GPL-3.0, see [LICENSE](LICENSE). PixPress statically links libimagequant (GPLv3) and
-other open-source codecs; see [ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md). PixPress is
-inspired by Squoosh (Apache-2.0) and is not affiliated with Google.
+<img src="docs/readme/dithering.png" alt="The same photo in 8 colors with no dithering, Floyd–Steinberg, Atkinson, Bayer 4×4, halftone dots and Lattice-Boltzmann">
+
+## Install
+
+1. Download the DMG from the [latest release](https://github.com/gabyu/PixPress/releases/latest) and drag PixPress to Applications.
+2. Open PixPress. macOS says it cannot check the app: click **Done**, not Move to Trash.
+3. Open **System Settings ▸ Privacy & Security**, scroll down to the message about PixPress and click **Open Anyway**.
+4. Confirm. macOS does not ask again for this copy.
+
+**Why the extra steps?** I don't have an Apple Developer account yet, so Apple has not checked or signed PixPress. If you would rather not open an unsigned app, the full source code is here and you can [build it yourself](docs/building.md).
+
+## Hello from Gabriel
+
+PixPress is my first app. It is young, and you may find rough edges. Thank you for your patience with the install steps, and for giving it a try!
+
+Where it goes next is still open. It could dive deeper into dithering and filters, or focus on even finer compression options. Either way, we'll have fun together.
+
+Which way would you go? [Tell me in an issue](https://github.com/gabyu/PixPress/issues). Bug reports are welcome there too.
+
+## Credits and license
+
+PixPress is inspired by Google's [Squoosh](https://squoosh.app) and is not affiliated with Google. It stands on the work of many open source projects, listed in the [acknowledgements](ACKNOWLEDGEMENTS.md).
+
+Demo photo by [Gavin Wilson](https://unsplash.com/@imgavinwilson?utm_source=unsplash&utm_medium=referral&utm_content=creditCopyText) on [Unsplash](https://unsplash.com/photos/a-white-building-with-palm-trees-in-front-of-it-syLFc-XQNIA?utm_source=unsplash&utm_medium=referral&utm_content=creditCopyText).
+
+Licensed under the [GPL-3.0](LICENSE).
