@@ -38,8 +38,12 @@ struct EditorView: View {
                 StatusBar(model: model)
             }
             Rectangle().fill(Color.black.opacity(0.6)).frame(width: 1)
-            InspectorView(model: model, presets: presets)
-                .frame(width: 300)
+            VStack(spacing: 0) {
+                InspectorView(model: model, presets: presets)
+                ExportButton(action: model.export)
+                    .disabled(model.result == nil)
+            }
+            .frame(width: 300)
         }
         .background(Theme.canvas)
         .toolbar { toolbar }
@@ -65,15 +69,6 @@ struct EditorView: View {
             ZoomReadout(text: model.displayPercentText)
             ZoomControls(model: model)
                 .disabled(model.displayImage == nil)
-        }
-        // Keeps Export in its own pill instead of joining the zoom controls.
-        if #available(macOS 26.0, *) { ToolbarSpacer(.fixed, placement: .primaryAction) }
-        ToolbarItemGroup(placement: .primaryAction) {
-            Button(action: model.export) {
-                Label("Export", systemImage: "square.and.arrow.down")
-            }
-            .help("Save to the output folder (⌘S). Export As… is ⇧⌘S.")
-            .disabled(model.result == nil)
         }
     }
 }
@@ -101,7 +96,49 @@ private struct EmptyState: View {
     }
 }
 
+/// The app's main action: fills the bottom of the inspector column, level with the status bar.
+struct ExportButton: View {
+    let action: () -> Void
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        Button(action: action) { Label("Export", systemImage: "square.and.arrow.down") }
+            .buttonStyle(ExportButtonStyle(focused: focused))
+            .focused($focused)
+            .focusEffectDisabled()  // drawn inside by the style; the system ring would be cut by the window edge
+            .help("Save to the output folder (⌘S). Export As… is ⇧⌘S.")
+    }
+}
+
+private struct ExportButtonStyle: ButtonStyle {
+    let focused: Bool
+
+    func makeBody(configuration: Configuration) -> some View { Bar(configuration: configuration, focused: focused) }
+
+    private struct Bar: View {
+        let configuration: Configuration
+        let focused: Bool
+        @Environment(\.isEnabled) private var isEnabled
+        @State private var hovering = false
+
+        var body: some View {
+            configuration.label
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(isEnabled ? Color.white : Theme.textSecondary)
+                .frame(maxWidth: .infinity)
+                .frame(height: StatusBar.height)
+                .background(isEnabled ? Theme.accent : Theme.panelRaised)
+                .brightness(!isEnabled ? 0 : configuration.isPressed ? -0.1 : hovering ? 0.05 : 0)
+                .overlay { if focused { Rectangle().strokeBorder(Color.white.opacity(0.9), lineWidth: 1.5) } }
+                .overlay(alignment: .top) { Rectangle().fill(Color.black.opacity(0.6)).frame(height: 1) }
+                .contentShape(Rectangle())
+                .onHover { hovering = $0 }
+        }
+    }
+}
+
 private struct StatusBar: View {
+    static let height: CGFloat = 32
     @Bindable var model: EditorModel
 
     var body: some View {
@@ -143,7 +180,7 @@ private struct StatusBar: View {
         .font(.system(size: 11.5))
         .monospacedDigit()
         .padding(.horizontal, 12)
-        .frame(height: 32)
+        .frame(height: Self.height)
         .background(Theme.panel)
         .overlay(alignment: .top) { Rectangle().fill(Color.black.opacity(0.6)).frame(height: 1) }
     }

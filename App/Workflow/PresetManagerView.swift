@@ -121,7 +121,7 @@ private struct PresetDetail: View {
                 HStack {
                     Button("Apply in Editor") { model.apply(preset) }
                     Button("Replace with Editor Settings") {
-                        store.library.update(preset.id, settings: model.settings, targetSizeKB: preset.targetSizeKB)
+                        store.library.update(preset.id, settings: model.settings, targetSizeKB: model.activeTargetSizeKB)
                         if let saved = store.library[preset.id] { model.markSaved(as: saved) }
                     }
                     .help("Overwrite this preset with what the editor currently uses")

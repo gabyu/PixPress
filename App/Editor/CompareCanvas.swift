@@ -9,6 +9,8 @@ struct CompareCanvas: View {
     let image: DisplayImage
 
     @State private var panStart: CGSize?
+    @State private var movingSplit = false
+    @State private var overDivider = false  // a Bool, so mouse moves do not redraw the canvas
     @State private var pinchStart: CGFloat?
     @State private var scrollMonitor: Any?
 
@@ -56,15 +58,16 @@ struct CompareCanvas: View {
                 sideLabels(width: size.width)
 
                 SplitHandle()
-                    .frame(width: 24, height: size.height)
+                    .frame(width: CanvasPointer.handleWidth, height: size.height)
                     .position(x: splitX, y: size.height / 2)
                     .gesture(
                         DragGesture(minimumDistance: 0, coordinateSpace: .named("canvas"))
-                            .onChanged { model.split = min(max($0.location.x / size.width, 0), 1) }
+                            .onChanged {
+                                movingSplit = true
+                                model.split = min(max($0.location.x / size.width, 0), 1)
+                            }
+                            .onEnded { _ in movingSplit = false }
                     )
-                    .onHover { inside in
-                        if inside { NSCursor.resizeLeftRight.push() } else { NSCursor.pop() }
-                    }
             }
             .frame(width: size.width, height: size.height)
             .clipped()
@@ -74,13 +77,16 @@ struct CompareCanvas: View {
             .simultaneousGesture(magnifyGesture)
             .onContinuousHover { phase in
                 if case .active(let location) = phase {
+                    overDivider = CanvasPointer.isOverDivider(x: location.x, splitX: splitX)
                     model.pointerInCanvas = true
                     model.pointerLocation = location
                 } else {
+                    overDivider = false
                     model.pointerInCanvas = false
                     model.pointerLocation = nil
                 }
             }
+            .canvasPointer(.of(overDivider: overDivider, panning: panStart != nil, movingSplit: movingSplit))
             .onAppear { model.canvasSize = size; fit(in: size) }
             .onChange(of: size) { model.canvasSize = size }
             .onChange(of: model.fitRequest) { fit(in: size) }
@@ -161,6 +167,53 @@ struct CompareCanvas: View {
     private func removeScrollMonitor() {
         if let scrollMonitor { NSEvent.removeMonitor(scrollMonitor) }
         scrollMonitor = nil
+    }
+}
+
+/// Pointer shape over the canvas. One place decides it for the whole canvas: the divider's own
+/// `.onHover` covered the full canvas (`.position` expands a view to its parent), so ←|→ showed everywhere.
+enum CanvasPointer: Equatable {
+    case grab, grabbing, moveSplit
+
+    static let handleWidth: CGFloat = 24
+
+    static func isOverDivider(x: CGFloat, splitX: CGFloat) -> Bool { abs(x - splitX) <= handleWidth / 2 }
+
+    /// A drag keeps its own pointer, wherever the mouse goes.
+    static func of(overDivider: Bool, panning: Bool, movingSplit: Bool) -> CanvasPointer {
+        if movingSplit { return .moveSplit }
+        if panning { return .grabbing }
+        return overDivider ? .moveSplit : .grab
+    }
+
+    var cursor: NSCursor {
+        switch self {
+        case .grab: .openHand
+        case .grabbing: .closedHand
+        case .moveSplit: .resizeLeftRight
+        }
+    }
+
+    @available(macOS 15.0, *)
+    var style: PointerStyle {
+        switch self {
+        case .grab: .grabIdle
+        case .grabbing: .grabActive
+        case .moveSplit: .columnResize
+        }
+    }
+}
+
+private extension View {
+    @ViewBuilder func canvasPointer(_ pointer: CanvasPointer) -> some View {
+        if #available(macOS 15.0, *) {
+            pointerStyle(pointer.style)
+        } else {
+            onContinuousHover { phase in
+                if case .active = phase { pointer.cursor.set() } else { NSCursor.arrow.set() }
+            }
+            .onChange(of: pointer) { pointer.cursor.set() }
+        }
     }
 }
 

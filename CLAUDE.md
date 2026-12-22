@@ -57,6 +57,9 @@ Runs locally as a Mac app; no server.
   b1c5dfe, was replaced on request.)
 - Toolbar controls (`App/Components/ToolbarControls.swift`) are custom: the stock segmented picker's focus ring
   spills out of the pill and fixed frames left gaps. They draw their own ring inside. Zoom shows whole percents.
+- Canvas pointer: decided once in `CanvasPointer` (hand, closed hand, ←|→ near the divider). Do not put `.onHover`
+  after `.position`: it covers the whole parent.
+- Target size is off by default (`EditorModel.targetSizeEnabled`); presets turn it on only if they store a target.
 - Colors uses a logarithmic slider (`SliderScale`) plus field and stepper; the stored value is still a plain Int.
 - `PaletteOptions` decodes old presets that stored `dither` (0-1) as Floyd–Steinberg.
 - Xcode may need `xcodebuild -resolvePackageDependencies` (or a second build) to see new source files in the package.

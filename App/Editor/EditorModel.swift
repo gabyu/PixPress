@@ -38,6 +38,10 @@ final class EditorModel {
     // MARK: Target size
 
     var targetSizeKB: Double = 200
+    /// Off unless the user (or a preset with a target) turns it on.
+    private(set) var targetSizeEnabled = false
+    /// The target in force, or nil when the step is off.
+    var activeTargetSizeKB: Double? { targetSizeEnabled ? targetSizeKB : nil }
     private(set) var isFittingSize = false
     private(set) var targetMessage: String?
 
@@ -170,6 +174,15 @@ final class EditorModel {
         }
     }
 
+    /// The Target size switch. On starts at the current size, so nothing changes until the user picks a target.
+    func setTargetSizeEnabled(_ on: Bool) {
+        guard on != targetSizeEnabled else { return }
+        targetSizeEnabled = on
+        targetMessage = nil
+        if on, let referenceBytes { targetSizeKB = Double(referenceBytes) / 1024 }
+        if !on, isFittingSize { scheduleEncode(delay: .zero) }  // drop the search, encode with the settings as they are
+    }
+
     /// Search the highest quality that fits the target size, then apply it.
     func fitToTargetSize() {
         guard let source, settings.encoder.supportsTargetSize else { return }
@@ -211,7 +224,7 @@ final class EditorModel {
 
     var isModified: Bool {
         guard let activePreset else { return false }
-        return activePreset.settings != settings
+        return activePreset.settings != settings || activePreset.targetSizeKB != activeTargetSizeKB
     }
 
     func apply(_ preset: Preset) {
@@ -223,13 +236,18 @@ final class EditorModel {
             s.resize.height = source.height
         }
         settings = s
+        targetSizeEnabled = preset.targetSizeKB != nil
         if let kb = preset.targetSizeKB {
             targetSizeKB = kb
             fitToTargetSize()
         }
     }
 
-    func markSaved(as preset: Preset) { activePreset = preset }
+    func markSaved(as preset: Preset) {
+        activePreset = preset
+        targetSizeEnabled = preset.targetSizeKB != nil
+        if let kb = preset.targetSizeKB { targetSizeKB = kb }
+    }
     func clearActivePreset() { activePreset = nil }
 
     // MARK: Export

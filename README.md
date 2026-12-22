@@ -53,8 +53,8 @@ Or open `PixPress.xcodeproj` in Xcode after `xcodegen generate` and press Run.
 - Open with ⌘O, drop a file on the window, or drop it on the Dock icon.
 - Drag the round handle to move the split. Drag the image to pan, scroll to pan,
   ⌘- or ⌥-scroll or pinch to zoom. mouse wheel zooms toward the pointer (trackpad two-finger scroll pans), ⌘0 fits, ⌘1 is true 1:1 (one image pixel per screen pixel, the 1:1 button), ⌘+ / ⌘- (and the − / + buttons) step through 5, 10, 12.5, 15, 20, 25, 30, 33.3, 40, 50, 60, 66.6, 70, 75, 80, 90, 100, 125, 150, 200, 300, 400, 600, 800, 1200, 1600, 2400, 3200%.
-- Target size: drag the "Fit under" bar (left = current size, right = smaller) and release; PixPress finds the highest quality under it. You can also type a size in KB and press Return.
-- Export with ⌘S: saved to the output folder with your file-name template (Settings, ⌘,).
+- Target size (off by default): turn it on, then drag the "Fit under" bar (left = current size, right = smaller) and release; PixPress finds the highest quality under it. You can also type a size in KB and press Return.
+- Export with the button at the bottom right or ⌘S: saved to the output folder with your file-name template (Settings, ⌘,).
   ⇧⌘S asks where to save. The Codec Check window is in the Help menu.
 - Reduce palette: pick the number of colors and a dithering mode. Floyd–Steinberg, Stucki and
   Atkinson diffuse the error; Bayer 2×2/4×4/8×8 and random noise use thresholds; Halftone makes

@@ -20,7 +20,8 @@ struct InspectorView: View {
                 InspectorSection(title: "\(model.codec.displayName) options") {
                     codecPanel
                 }
-                InspectorSection(title: "Target size") {
+                InspectorSection(title: "Target size", isEnabled: Binding(
+                    get: { model.targetSizeEnabled }, set: { model.setTargetSizeEnabled($0) })) {
                     TargetSizePanel(model: model)
                 }
             }
@@ -202,13 +203,14 @@ private struct TargetSizePanel: View {
             }
             .font(.system(size: 10.5))
             .foregroundStyle(Theme.textSecondary)
-            HStack(spacing: 6) {
-                if model.isFittingSize { ProgressView().controlSize(.mini) }
-                Text(model.isFittingSize ? "Finding the best quality…"
-                     : model.targetMessage ?? "Drag right for a smaller file. Release to fit.")
-                    .font(.system(size: 11))
-                    .foregroundStyle(model.targetMessage == nil ? Theme.textSecondary : Theme.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
+            if let status = model.isFittingSize ? "Finding the best quality…" : model.targetMessage {
+                HStack(spacing: 6) {
+                    if model.isFittingSize { ProgressView().controlSize(.mini) }
+                    Text(status)
+                        .font(.system(size: 11))
+                        .foregroundStyle(model.isFittingSize ? Theme.textSecondary : Theme.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
     }

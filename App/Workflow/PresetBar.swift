@@ -63,8 +63,7 @@ struct PresetBar: View {
     }
 
     private func update(_ preset: Preset) {
-        let target = preset.targetSizeKB == nil ? nil : model.targetSizeKB
-        store.library.update(preset.id, settings: model.settings, targetSizeKB: target)
+        store.library.update(preset.id, settings: model.settings, targetSizeKB: model.activeTargetSizeKB)
         if let saved = store.library[preset.id] { model.markSaved(as: saved) }
     }
 
@@ -116,7 +115,10 @@ struct SavePresetSheet: View {
         }
         .padding(20)
         .frame(width: 380)
-        .onAppear { name = model.activePreset.map { "\($0.name) copy" } ?? model.codec.displayName }
+        .onAppear {
+            name = model.activePreset.map { "\($0.name) copy" } ?? model.codec.displayName
+            includeTarget = model.targetSizeEnabled
+        }
     }
 
     private func save() {

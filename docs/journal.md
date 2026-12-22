@@ -79,3 +79,10 @@
   percents, centred, with a constant width (fits 3200%). Zoom stops are unchanged (12.5, 33.3, 66.6).
 - Colors: logarithmic slider (2-64 takes 71% of the track, was 24%) plus a number field and stepper.
 - `ToolbarSnapshotTests` renders the real window toolbar offscreen; it reproduced the reported defects.
+
+## 2026-12-22: canvas pointer, optional Target size, Export button
+- ←|→ showed over the whole canvas: `.onHover` came after `.position`, which expands to the parent. The pointer is
+  now computed from the distance to the divider: open hand, closed hand while panning, ←|→ at the divider.
+- Target size is a switch, off by default; the idle hint line is gone. Turning it on starts at the current size.
+  Updating a preset stores the target only when the switch is on.
+- Export moved from the toolbar to a full-width accent button under the inspector, level with the status bar.
