@@ -94,4 +94,6 @@ Never export it into the repo. Notarization credentials, when added, stay in the
 - 0.1.0 is released unsigned, for a few of Gabriel's contacts. A public release waits for a Developer ID certificate.
 - Never checked by hand in the live app by Claude: pointer shapes, watch folder sheet, About and update windows.
 
-See README.md, RESTORE.md, ACKNOWLEDGEMENTS.md, docs/journal.md.
+README.md is the public presentation page (its images are in docs/readme, its size figures are real encodes: re-measure
+before changing them). See also docs/guide.md (user guide), docs/building.md (build, code layout, roadmap), RESTORE.md,
+ACKNOWLEDGEMENTS.md, docs/journal.md.
