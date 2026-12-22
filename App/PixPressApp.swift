@@ -76,11 +76,7 @@ struct RootView: View {
         }
         .toolbar {
             ToolbarItem(placement: .principal) {
-                Picker("Mode", selection: $mode) {
-                    ForEach(AppMode.allCases) { Text($0.label).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .frame(width: 160)
+                ModeSwitch(mode: $mode)
             }
         }
         .onOpenURL { url in

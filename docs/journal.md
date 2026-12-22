@@ -71,3 +71,11 @@
 - "Result colors" and "File size" under Reduce palette show only while Anti-alias is on; they update live.
   Right after switching on, they show "…" until the anti-aliased encode lands (no stale indexed numbers).
 - Rule lives in `PaletteResultLines` (unit tested); a test also reads the rendered panel's accessibility text.
+
+## 2026-12-22: toolbar pills and the Colors control
+- Editor/Batch: the picker had a fixed 160 pt frame around ~100 pt of labels, and the system focus ring spilled
+  out of the pill. Replaced with `ModeSwitch`, sized to its labels, with the fill and ring inside.
+- Zoom readout was right-aligned in a 52 pt pill with no padding, so "185.1%" touched the edge. Now whole
+  percents, centred, with a constant width (fits 3200%). Zoom stops are unchanged (12.5, 33.3, 66.6).
+- Colors: logarithmic slider (2-64 takes 71% of the track, was 24%) plus a number field and stepper.
+- `ToolbarSnapshotTests` renders the real window toolbar offscreen; it reproduced the reported defects.

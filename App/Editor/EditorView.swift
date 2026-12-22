@@ -62,20 +62,13 @@ struct EditorView: View {
             .help("Open an image (⌘O)")
         }
         ToolbarItemGroup(placement: .primaryAction) {
-            Text(model.displayPercentText)
-                .font(.system(size: 12))
-                .monospacedDigit()
-                .foregroundStyle(Theme.textSecondary)
-                .frame(minWidth: 52, alignment: .trailing)
-            ControlGroup {
-                Button { model.stepZoom(-1) } label: { Label("Zoom out", systemImage: "minus.magnifyingglass") }
-                Button { model.zoomToFit() } label: { Text("Fit") }
-                    .help("Fit to window (⌘0)")
-                Button { model.zoomToActualSize() } label: { Text("1:1") }
-                    .help("Actual size: one image pixel per screen pixel (⌘1)")
-                Button { model.stepZoom(1) } label: { Label("Zoom in", systemImage: "plus.magnifyingglass") }
-            }
-            .disabled(model.displayImage == nil)
+            ZoomReadout(text: model.displayPercentText)
+            ZoomControls(model: model)
+                .disabled(model.displayImage == nil)
+        }
+        // Keeps Export in its own pill instead of joining the zoom controls.
+        if #available(macOS 26.0, *) { ToolbarSpacer(.fixed, placement: .primaryAction) }
+        ToolbarItemGroup(placement: .primaryAction) {
             Button(action: model.export) {
                 Label("Export", systemImage: "square.and.arrow.down")
             }

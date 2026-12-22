@@ -323,10 +323,10 @@ final class EditorModel {
     /// Zoom as a percentage of screen pixels, so 100% is true 1:1.
     var displayPercent: Double { Double(zoom * pixelScale * 100) }
 
-    /// "33.3%", "100%", "12.5%": whole numbers without a decimal.
+    /// Whole percent for display ("185%"); the zoom itself keeps its exact value.
+    /// Rounded to a tenth first, so 12.5 stored as 12.4999… still reads 13%.
     var displayPercentText: String {
-        let p = (displayPercent * 10).rounded() / 10
-        return (p == p.rounded() ? String(Int(p)) : String(format: "%.1f", p)) + "%"
+        "\(Int(((displayPercent * 10).rounded() / 10).rounded()))%"
     }
 
     /// Fixed zoom levels for the − and + buttons, as percentages of screen pixels.

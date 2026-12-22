@@ -22,11 +22,11 @@ final class ZoomTests: XCTestCase {
         XCTAssertEqual(model.displayPercentText, "40%")
     }
 
-    func testListedStopsAndFractionalLabels() {
+    func testLabelsAreWholePercentsAndStopsAreKept() {
         let model = EditorModel()
-        for stop in [5.0, 12.5, 33.3, 66.6] {
-            model.zoom = CGFloat(stop / 100.0) / model.pixelScale
-            XCTAssertEqual(model.displayPercentText, stop == stop.rounded() ? "\(Int(stop))%" : "\(stop)%")
+        for (zoom, label) in [(5.0, "5%"), (12.5, "13%"), (33.3, "33%"), (66.6, "67%"), (185.1, "185%"), (3200, "3200%")] {
+            model.zoom = CGFloat(zoom / 100.0) / model.pixelScale
+            XCTAssertEqual(model.displayPercentText, label)
         }
         model.zoom = CGFloat(5.0 / 100.0) / model.pixelScale
         model.stepZoom(-1)

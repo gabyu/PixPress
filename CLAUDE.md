@@ -55,6 +55,9 @@ Runs locally as a Mac app; no server.
   final pixels (doubled internally). Output is full colour, so `Pipeline.Output.colorCount` jumps and
   indexed PNG sizes grow. It does nothing to crisp, undithered content. (An earlier Gaussian-blur version,
   b1c5dfe, was replaced on request.)
+- Toolbar controls (`App/Components/ToolbarControls.swift`) are custom: the stock segmented picker's focus ring
+  spills out of the pill and fixed frames left gaps. They draw their own ring inside. Zoom shows whole percents.
+- Colors uses a logarithmic slider (`SliderScale`) plus field and stepper; the stored value is still a plain Int.
 - `PaletteOptions` decodes old presets that stored `dither` (0-1) as Floyd–Steinberg.
 - Xcode may need `xcodebuild -resolvePackageDependencies` (or a second build) to see new source files in the package.
 - Debug builds only the active arch (the local package only builds that one); Release is universal.
@@ -74,7 +77,7 @@ None. Signing/notarization credentials, when added, stay in the keychain (docume
 
 ## Status (2026-12-21)
 - Steps 1-3 done: codecs (incl. WebP v2), editor, Squoosh resize, presets, output/renaming, batch.
-- Gabriel has UI/UX issues to raise: review before step 4.
+- Toolbar pills, whole-percent zoom and low-count Colors control fixed 2026-12-22 (Gabriel's feedback).
 - Dither modes (error diffusion, ordered, random, halftone, Lattice-Boltzmann) and wheel zoom done 2026-12-22.
 - Next: step 4, watch folders, app icon, About/licenses, signing and notarized releases.
 

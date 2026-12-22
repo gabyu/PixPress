@@ -221,7 +221,7 @@ struct PalettePanel: View {
     let isEncoding: Bool
 
     var body: some View {
-        SliderRow(title: "Colors", value: $options.colors.double, range: 2...256)
+        CountRow(title: "Colors", value: $options.colors, range: 2...256)
 
         HStack {
             Text("Dithering").font(.system(size: 11.5)).foregroundStyle(Theme.textSecondary)

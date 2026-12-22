@@ -46,12 +46,40 @@ struct InspectorSection<Content: View>: View {
     }
 }
 
+/// How a slider's track maps to its values.
+enum SliderScale {
+    case linear
+    /// Every doubling takes the same distance, so low values get most of the track. Needs a range above 0.
+    case logarithmic
+
+    /// Position on the track, 0...1.
+    func fraction(of value: Double, in range: ClosedRange<Double>) -> Double {
+        let v = min(max(value, range.lowerBound), range.upperBound)
+        switch self {
+        case .linear: return (v - range.lowerBound) / (range.upperBound - range.lowerBound)
+        case .logarithmic: return log(v / range.lowerBound) / log(range.upperBound / range.lowerBound)
+        }
+    }
+
+    /// Value at a track position, snapped to `step` (0 = no snapping).
+    func value(at fraction: Double, in range: ClosedRange<Double>, step: Double = 0) -> Double {
+        let f = min(max(fraction, 0), 1)
+        var v = switch self {
+        case .linear: range.lowerBound + f * (range.upperBound - range.lowerBound)
+        case .logarithmic: range.lowerBound * pow(range.upperBound / range.lowerBound, f)
+        }
+        if step > 0 { v = (v / step).rounded() * step }
+        return min(max(v, range.lowerBound), range.upperBound)
+    }
+}
+
 /// Slim custom slider: thin track, accent fill, round thumb, no tick marks.
 /// `onEditingChanged(false)` fires when the drag ends.
 struct PixSlider: View {
     @Binding var value: Double
     let range: ClosedRange<Double>
     var step: Double = 0
+    var scale = SliderScale.linear
     var onEditingChanged: (Bool) -> Void = { _ in }
 
     @State private var dragging = false
@@ -61,8 +89,7 @@ struct PixSlider: View {
     var body: some View {
         GeometryReader { geo in
             let width = max(geo.size.width - thumb, 1)
-            let fraction = CGFloat((value - range.lowerBound) / (range.upperBound - range.lowerBound))
-            let x = min(max(fraction, 0), 1) * width
+            let x = CGFloat(scale.fraction(of: value, in: range)) * width
             ZStack(alignment: .leading) {
                 Capsule().fill(Color.white.opacity(0.12))
                     .frame(height: track)
@@ -83,10 +110,7 @@ struct PixSlider: View {
                 DragGesture(minimumDistance: 0)
                     .onChanged { drag in
                         if !dragging { dragging = true; onEditingChanged(true) }
-                        let f = Double(min(max((drag.location.x - thumb / 2) / width, 0), 1))
-                        var v = range.lowerBound + f * (range.upperBound - range.lowerBound)
-                        if step > 0 { v = (v / step).rounded() * step }
-                        value = min(max(v, range.lowerBound), range.upperBound)
+                        value = scale.value(at: Double((drag.location.x - thumb / 2) / width), in: range, step: step)
                     }
                     .onEnded { _ in
                         dragging = false
@@ -123,6 +147,39 @@ struct SliderRow: View {
             PixSlider(value: $value, range: range, step: step)
         }
         .help(help ?? "")
+    }
+}
+
+/// Whole-number setting: logarithmic slider for quick moves, plus a field and stepper for exact values.
+struct CountRow: View {
+    let title: String
+    @Binding var value: Int
+    let range: ClosedRange<Int>
+
+    /// Typed values outside the range snap to its nearest end.
+    static func clamped(_ binding: Binding<Int>, to range: ClosedRange<Int>) -> Binding<Int> {
+        Binding(get: { binding.wrappedValue },
+                set: { binding.wrappedValue = min(max($0, range.lowerBound), range.upperBound) })
+    }
+
+    var body: some View {
+        let exact = Self.clamped($value, to: range)
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 4) {
+                Text(title).font(.system(size: 11.5)).foregroundStyle(Theme.textSecondary)
+                Spacer()
+                TextField(title, value: exact, format: .number.grouping(.never))
+                    .labelsHidden()
+                    .textFieldStyle(.roundedBorder)
+                    .monospacedDigit()
+                    .multilineTextAlignment(.trailing)
+                    .frame(width: 46)
+                Stepper(title, value: exact, in: range).labelsHidden()
+            }
+            .controlSize(.small)
+            PixSlider(value: exact.double, range: Double(range.lowerBound)...Double(range.upperBound),
+                      step: 1, scale: .logarithmic)
+        }
     }
 }
 
