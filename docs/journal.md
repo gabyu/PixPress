@@ -66,3 +66,8 @@
 - Finding: supersampling cannot soften crisp, undithered edges (upscale + snap + average returns the input);
   it only smooths dither patterns. Tests pin this.
 - Mutation-checked the dot-size scaling (breaking it fails the exactness and halftone tests).
+
+## 2026-12-22: result lines only with Anti-alias
+- "Result colors" and "File size" under Reduce palette show only while Anti-alias is on; they update live.
+  Right after switching on, they show "…" until the anti-aliased encode lands (no stale indexed numbers).
+- Rule lives in `PaletteResultLines` (unit tested); a test also reads the rendered panel's accessibility text.

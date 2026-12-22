@@ -47,7 +47,7 @@ final class LivePreviewTests: XCTestCase {
         XCTAssertEqual(smooth.preview.width, indexed.preview.width)
         XCTAssertEqual(smooth.settings.palette.options.antiAlias, true)
 
-        // Showing the result in the panel: colors and file size appear under the palette controls.
+        // With Anti-alias on, colors and file size show under the palette controls.
         let png = try SnapshotTests.render(
             InspectorView(model: model, presets: PresetStore()).frame(width: 300, height: 760)
                 .background(Theme.panel).environment(\.colorScheme, .dark),

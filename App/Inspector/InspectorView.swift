@@ -215,7 +215,7 @@ private struct TargetSizePanel: View {
 }
 
 /// Reduce palette: colour count, dither mode (grouped) and the controls that mode needs.
-private struct PalettePanel: View {
+struct PalettePanel: View {
     @Binding var options: PaletteOptions
     let result: EncodeResult?
     let isEncoding: Bool
@@ -277,12 +277,13 @@ private struct PalettePanel: View {
         }
     }
 
-    /// What the settings above produced: colors in the image and the encoded file size.
+    /// Colors in the image and the encoded file size: shown only with Anti-alias on, since that is when
+    /// the palette stops being a fixed set and the numbers are worth watching. Updates live.
     @ViewBuilder private var resultRow: some View {
-        if let result {
+        if let lines = PaletteResultLines.lines(antiAlias: options.antiAlias, result: result) {
             VStack(spacing: 4) {
-                resultLine("Result colors", result.colorCount.map { $0.formatted() } ?? "—")
-                resultLine("File size", Format.bytes(result.data.count))
+                resultLine("Result colors", lines.colors)
+                resultLine("File size", lines.fileSize)
             }
             .opacity(isEncoding ? 0.5 : 1)
             .padding(.top, 2)
@@ -303,5 +304,21 @@ private struct PalettePanel: View {
             .font(.system(size: 11))
             .foregroundStyle(Theme.textSecondary)
             .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// What the "Result colors" and "File size" lines under Reduce palette show, and when.
+enum PaletteResultLines {
+    struct Lines: Equatable {
+        var colors: String
+        var fileSize: String
+    }
+
+    /// nil hides the lines: Anti-alias is off, or nothing has been encoded yet.
+    /// A result made before Anti-alias was switched on is stale, so it shows "…" until the new one lands.
+    static func lines(antiAlias: Bool, result: EncodeResult?) -> Lines? {
+        guard antiAlias, let result else { return nil }
+        guard result.settings.palette.options.antiAlias else { return Lines(colors: "…", fileSize: "…") }
+        return Lines(colors: result.colorCount.map { $0.formatted() } ?? "—", fileSize: Format.bytes(result.data.count))
     }
 }

@@ -63,7 +63,7 @@ Or open `PixPress.xcodeproj` in Xcode after `xcodegen generate` and press Run.
   Sliders: error strength or spread, dot size and angle, iterations. Everything updates the live preview.
   **Anti-alias** (every mode) dithers at twice the size, then scales down to the target size: smoother
   tones, but the result is full color (not indexed), so the file can be larger, and it takes about
-  four times the work. The panel shows the resulting color count and file size. It smooths dither
+  four times the work. With Anti-alias on, the panel also shows the resulting color count and file size, updating live (hidden when it is off). It smooths dither
   patterns, not hard shape edges (crisp content without dithering is unchanged).
 - Presets: the menu at the top of the inspector applies a preset; the ⋯ button saves the
   current setup as a new preset, updates or reverts the active one, or opens Manage Presets (⇧⌘P).
