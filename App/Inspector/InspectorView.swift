@@ -146,43 +146,73 @@ private struct ResizePanel: View {
     }
 }
 
+/// "Fit under" bar: the left end is the current file size, dragging right asks for a smaller file.
+/// Releasing the bar finds the highest quality that fits.
 private struct TargetSizePanel: View {
     @Bindable var model: EditorModel
+    private let smallest = 0.05  // right end = 5% of the current size
 
     var body: some View {
         if model.settings.encoder.supportsTargetSize {
-            HStack(spacing: 8) {
-                TextField("", value: $model.targetSizeKB, format: .number.precision(.fractionLength(0...1)))
-                    .textFieldStyle(.roundedBorder)
-                    .controlSize(.small)
-                    .frame(width: 80)
-                    .multilineTextAlignment(.trailing)
-                    .onSubmit { model.fitToTargetSize() }
-                Text("KB").font(.system(size: 11.5)).foregroundStyle(Theme.textSecondary)
-                Spacer()
-                Button {
-                    model.fitToTargetSize()
-                } label: {
-                    if model.isFittingSize {
-                        ProgressView().controlSize(.small)
-                    } else {
-                        Text("Fit")
-                    }
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(Theme.accent)
-                .controlSize(.small)
-                .disabled(model.source == nil || model.isFittingSize)
+            if let reference = model.referenceBytes {
+                bar(reference: reference)
+            } else {
+                Text("Open an image to set a size target.")
+                    .font(.system(size: 11)).foregroundStyle(Theme.textSecondary)
             }
-            Text(model.targetMessage ?? "Finds the highest quality that fits this size.")
-                .font(.system(size: 11))
-                .foregroundStyle(model.targetMessage == nil ? Theme.textSecondary : Theme.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
         } else {
             Text("Target size needs a lossy setting with a quality slider.")
                 .font(.system(size: 11))
                 .foregroundStyle(Theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func bar(reference: Int) -> some View {
+        let refKB = Double(reference) / 1024
+        let fraction = min(max(model.targetSizeKB / refKB, smallest), 1)
+        // 0 = current size (left), 1 = smallest (right).
+        let position = Binding<Double>(
+            get: { (1 - fraction) / (1 - smallest) },
+            set: { model.targetSizeKB = refKB * (1 - $0 * (1 - smallest)) })
+        let saving = Int(((1 - fraction) * 100).rounded())
+
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text("Fit under").font(.system(size: 11.5)).foregroundStyle(Theme.textSecondary)
+                Spacer()
+                TextField("", value: $model.targetSizeKB, format: .number.precision(.fractionLength(0...1)))
+                    .textFieldStyle(.roundedBorder)
+                    .controlSize(.small)
+                    .frame(width: 70)
+                    .multilineTextAlignment(.trailing)
+                    .onSubmit { model.fitToTargetSize() }
+                Text("KB").font(.system(size: 11.5)).foregroundStyle(Theme.textSecondary)
+                Text(saving > 0 ? "−\(saving)%" : "now")
+                    .font(.system(size: 11, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(saving > 0 ? Theme.ok : Theme.textSecondary)
+                    .frame(width: 38, alignment: .trailing)
+            }
+            PixSlider(value: position, range: 0...1) { editing in
+                if !editing { model.fitToTargetSize() }
+            }
+            .disabled(model.isFittingSize)
+            HStack {
+                Text("Current \(Format.bytes(reference))")
+                Spacer()
+                Text("Smaller")
+            }
+            .font(.system(size: 10.5))
+            .foregroundStyle(Theme.textSecondary)
+            HStack(spacing: 6) {
+                if model.isFittingSize { ProgressView().controlSize(.mini) }
+                Text(model.isFittingSize ? "Finding the best quality…"
+                     : model.targetMessage ?? "Drag right for a smaller file. Release to fit.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(model.targetMessage == nil ? Theme.textSecondary : Theme.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 }

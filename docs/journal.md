@@ -26,3 +26,11 @@
   location, template with tokens, conflicts), ⌘S export to output folder, batch queue (Table,
   concurrency, per-file status), app test target running the batch on real files.
 - Could not drive the UI this round: the screen-access card timed out. Logic is covered by tests.
+
+## 2026-12-22: UI/UX pass 1 (Gabriel's feedback)
+- Opening an image shows the original at once (ImageIO decode), the right side shows a dimmed
+  copy with an "Optimizing…" badge until the first encode lands. No more dimmed empty state + spinner.
+- Custom slim sliders (`PixSlider`) replace the stock sliders everywhere.
+- Target size is a "Fit under" bar: left = size of the current encode, right = smaller; release to fit.
+- 1:1 zoom button; percentages are now relative to screen pixels (Retina-aware), so 100% is true 1:1.
+- Not checked on screen this round: Gabriel's own copy of the app was running.

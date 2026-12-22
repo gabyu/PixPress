@@ -127,7 +127,7 @@ private struct AppCommands: Commands {
             Button("Zoom In") { editor.zoom(by: 1.25) }.keyboardShortcut("+")
             Button("Zoom Out") { editor.zoom(by: 1 / 1.25) }.keyboardShortcut("-")
             Button("Fit in Window") { editor.zoomToFit() }.keyboardShortcut("0")
-            Button("Actual Size") { editor.zoomToActualSize() }.keyboardShortcut("1")
+            Button("Actual Size (1:1)") { editor.zoomToActualSize() }.keyboardShortcut("1")
             Divider()
         }
         CommandMenu("Presets") {

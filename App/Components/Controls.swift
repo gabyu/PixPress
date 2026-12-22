@@ -49,6 +49,61 @@ struct InspectorSection<Content: View>: View {
     }
 }
 
+/// Slim custom slider: thin track, accent fill, round thumb, no tick marks.
+/// `onEditingChanged(false)` fires when the drag ends.
+struct PixSlider: View {
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    var step: Double = 0
+    var onEditingChanged: (Bool) -> Void = { _ in }
+
+    @State private var dragging = false
+    private let thumb: CGFloat = 14
+    private let track: CGFloat = 4
+
+    var body: some View {
+        GeometryReader { geo in
+            let width = max(geo.size.width - thumb, 1)
+            let fraction = CGFloat((value - range.lowerBound) / (range.upperBound - range.lowerBound))
+            let x = min(max(fraction, 0), 1) * width
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.white.opacity(0.12))
+                    .frame(height: track)
+                    .padding(.horizontal, thumb / 2)
+                Capsule().fill(Theme.accent)
+                    .frame(width: x + thumb / 2, height: track)
+                Circle()
+                    .fill(Color.white)
+                    .overlay(Circle().stroke(Color.black.opacity(0.25), lineWidth: 0.5))
+                    .shadow(color: .black.opacity(0.45), radius: dragging ? 4 : 2, y: 1)
+                    .frame(width: thumb, height: thumb)
+                    .scaleEffect(dragging ? 1.12 : 1)
+                    .offset(x: x)
+            }
+            .frame(height: geo.size.height)
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { drag in
+                        if !dragging { dragging = true; onEditingChanged(true) }
+                        let f = Double(min(max((drag.location.x - thumb / 2) / width, 0), 1))
+                        var v = range.lowerBound + f * (range.upperBound - range.lowerBound)
+                        if step > 0 { v = (v / step).rounded() * step }
+                        value = min(max(v, range.lowerBound), range.upperBound)
+                    }
+                    .onEnded { _ in
+                        dragging = false
+                        onEditingChanged(false)
+                    }
+            )
+        }
+        .frame(height: 18)
+        .accessibilityRepresentation {
+            Slider(value: $value, in: range)
+        }
+    }
+}
+
 /// Label + value readout over a slider, Lightroom style.
 struct SliderRow: View {
     let title: String
@@ -59,7 +114,7 @@ struct SliderRow: View {
     var help: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 2) {
             HStack {
                 Text(title).foregroundStyle(Theme.textSecondary)
                 Spacer()
@@ -68,9 +123,7 @@ struct SliderRow: View {
                     .foregroundStyle(Theme.textPrimary)
             }
             .font(.system(size: 11.5))
-            Slider(value: $value, in: range, step: step)
-                .controlSize(.small)
-                .tint(Theme.accent)
+            PixSlider(value: $value, range: range, step: step)
         }
         .help(help ?? "")
     }

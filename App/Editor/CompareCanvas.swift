@@ -6,7 +6,7 @@ import SwiftUI
 /// one shared zoom and pan, and a draggable divider.
 struct CompareCanvas: View {
     @Bindable var model: EditorModel
-    let source: SourceImage
+    let image: DisplayImage
 
     @State private var panStart: CGSize?
     @State private var pinchStart: CGFloat?
@@ -15,8 +15,8 @@ struct CompareCanvas: View {
     var body: some View {
         GeometryReader { geo in
             let size = geo.size
-            let shown = CGSize(width: CGFloat(source.width) * model.zoom,
-                               height: CGFloat(source.height) * model.zoom)
+            let shown = CGSize(width: CGFloat(image.width) * model.zoom,
+                               height: CGFloat(image.height) * model.zoom)
             let center = CGPoint(x: size.width / 2 + model.offset.width,
                                  y: size.height / 2 + model.offset.height)
             let splitX = (size.width * model.split).rounded()
@@ -33,12 +33,24 @@ struct CompareCanvas: View {
                         .position(x: visible.midX, y: visible.midY)
                 }
 
-                imageLayer(source.cgImage, shown: shown, center: center, canvas: size)
+                imageLayer(image.cgImage, shown: shown, center: center, canvas: size)
                     .mask(alignment: .leading) { Rectangle().frame(width: splitX) }
 
                 if let preview = model.result?.preview {
                     imageLayer(preview, shown: shown, center: center, canvas: size)
                         .mask(alignment: .trailing) { Rectangle().frame(width: max(0, size.width - splitX)) }
+                } else {
+                    // The original is already there: the right side waits for the optimized image.
+                    ZStack {
+                        imageLayer(image.cgImage, shown: shown, center: center, canvas: size)
+                        Color.black.opacity(0.55)
+                            .frame(width: shown.width, height: shown.height)
+                            .position(center)
+                    }
+                    .mask(alignment: .trailing) { Rectangle().frame(width: max(0, size.width - splitX)) }
+                    OptimizingBadge()
+                        .position(x: splitX + max(0, size.width - splitX) / 2, y: size.height / 2)
+                        .allowsHitTesting(false)
                 }
 
                 sideLabels(width: size.width)
@@ -81,7 +93,7 @@ struct CompareCanvas: View {
         ZStack {
             Image(decorative: image, scale: 1)
                 .resizable()
-                .interpolation(model.zoom >= 2 ? .none : .high)
+                .interpolation(model.zoom * model.pixelScale >= 2 ? .none : .high)
                 .frame(width: shown.width, height: shown.height)
                 .position(center)
         }
@@ -121,7 +133,7 @@ struct CompareCanvas: View {
 
     private func fit(in size: CGSize) {
         guard size.width > 0, size.height > 0 else { return }
-        let scale = min(size.width / CGFloat(source.width), size.height / CGFloat(source.height)) * 0.92
+        let scale = min(size.width / CGFloat(image.width), size.height / CGFloat(image.height)) * 0.92
         model.zoom = min(scale, 1)
         model.offset = .zero
     }
@@ -146,6 +158,19 @@ struct CompareCanvas: View {
     private func removeScrollMonitor() {
         if let scrollMonitor { NSEvent.removeMonitor(scrollMonitor) }
         scrollMonitor = nil
+    }
+}
+
+private struct OptimizingBadge: View {
+    var body: some View {
+        HStack(spacing: 8) {
+            ProgressView().controlSize(.small)
+            Text("Optimizing…").font(.system(size: 12, weight: .medium))
+        }
+        .foregroundStyle(Theme.textPrimary)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(.black.opacity(0.7), in: Capsule())
     }
 }
 

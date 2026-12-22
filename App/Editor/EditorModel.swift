@@ -12,6 +12,12 @@ final class EditorModel {
     // MARK: Image and settings
 
     private(set) var source: SourceImage?
+    /// The original, shown while its pixels are still being prepared for the encoders.
+    private(set) var incoming: (display: DisplayImage, info: OriginalInfo)?
+
+    /// What the canvas draws as the original.
+    var displayImage: DisplayImage? { source?.display ?? incoming?.display }
+    var originalInfo: OriginalInfo? { source?.info ?? incoming?.info }
     var settings = ProcessSettings() {
         didSet { if settings != oldValue && !applyingFit { settingsChanged(from: oldValue) } }
     }
@@ -25,6 +31,8 @@ final class EditorModel {
     private(set) var result: EncodeResult?
     private(set) var isEncoding = false
     private(set) var isLoading = false
+    /// Size of the last encode made by the settings (not by a size fit): the left end of the target bar.
+    private(set) var referenceBytes: Int?
     var errorMessage: String?
 
     // MARK: Target size
@@ -46,6 +54,7 @@ final class EditorModel {
 
     @ObservationIgnored private var encodeTask: Task<Void, Never>?
     @ObservationIgnored private var fitTask: Task<Void, Never>?
+    @ObservationIgnored private var loadTask: Task<Void, Never>?
 
     var codec: ImageCodec {
         get { settings.encoder.codec }
@@ -69,23 +78,52 @@ final class EditorModel {
     }
 
     func open(_ url: URL) {
+        loadTask?.cancel()
         isLoading = true
         errorMessage = nil
-        Task {
-            let loaded = await Task.detached(priority: .userInitiated) {
-                Result { try SourceImage.load(url: url) }
+        loadTask = Task {
+            // Stage 1: show the original as soon as ImageIO has decoded it.
+            let opened = await Task.detached(priority: .userInitiated) {
+                Result { try SourceImage.read(url: url) }
             }.value
+            if Task.isCancelled { return }
+            guard case .success(let file) = opened else {
+                isLoading = false
+                if case .failure(let error) = opened { errorMessage = error.localizedDescription }
+                return
+            }
+            encodeTask?.cancel()
+            fitTask?.cancel()
+            isFittingSize = false
+            if let info = file.info, let display = file.display {
+                source = nil
+                incoming = (display, info)
+                result = nil
+                referenceBytes = nil
+                targetMessage = nil
+                activePreset = activePreset  // keep the active preset across images
+                fitRequest += 1
+                isEncoding = true
+            }
+            // Stage 2: pixels for the encoders, then the first encode.
+            let loaded = await Task.detached(priority: .userInitiated) {
+                Result { try SourceImage.finish(file) }
+            }.value
+            if Task.isCancelled { return }
             isLoading = false
             switch loaded {
             case .success(let image):
+                incoming = nil
                 source = image
-                result = nil
-                targetMessage = nil
+                applyingFit = true
                 settings.resize.width = image.width
                 settings.resize.height = image.height
-                fitRequest += 1
+                applyingFit = false
+                if file.cgImage == nil { fitRequest += 1 }
                 scheduleEncode(delay: .zero)
             case .failure(let error):
+                incoming = nil
+                isEncoding = false
                 errorMessage = error.localizedDescription
             }
         }
@@ -124,6 +162,7 @@ final class EditorModel {
             switch outcome {
             case .success(let encoded):
                 result = encoded
+                referenceBytes = encoded.data.count
                 errorMessage = nil
             case .failure(let error):
                 errorMessage = (error as? LocalizedError)?.errorDescription ?? String(describing: error)
@@ -279,7 +318,14 @@ final class EditorModel {
                         height: a.y - (a.y - center.y) * k - half.y)
         zoom = new
     }
-    func zoomToActualSize() { zoom = 1; offset = .zero }
+    /// Device pixels per point (2 on Retina). 1:1 shows one image pixel per screen pixel.
+    var pixelScale: CGFloat { NSScreen.main?.backingScaleFactor ?? 2 }
+    /// Zoom as a percentage of screen pixels, so 100% is true 1:1.
+    var displayPercent: Int { Int((zoom * pixelScale * 100).rounded()) }
+
+    func zoomToActualSize() {
+        zoom(by: (1 / pixelScale) / zoom, anchor: pointerLocation)
+    }
     func zoomToFit() { fitRequest += 1 }
 }
 

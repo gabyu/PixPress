@@ -3,6 +3,22 @@ import Foundation
 import PixCodecs
 import UniformTypeIdentifiers
 
+/// What the canvas needs to draw an image.
+struct DisplayImage: @unchecked Sendable {
+    let cgImage: CGImage
+    let width: Int
+    let height: Int
+}
+
+/// Facts about the original shown in the status bar.
+struct OriginalInfo: Sendable {
+    let name: String
+    let formatName: String
+    let width: Int
+    let height: Int
+    let fileSize: Int
+}
+
 /// An image opened in the editor.
 struct SourceImage: @unchecked Sendable {
     let url: URL?
@@ -14,6 +30,48 @@ struct SourceImage: @unchecked Sendable {
 
     var width: Int { rgba.width }
     var height: Int { rgba.height }
+    var display: DisplayImage { DisplayImage(cgImage: cgImage, width: width, height: height) }
+    var info: OriginalInfo { OriginalInfo(name: name, formatName: formatName, width: width, height: height, fileSize: fileSize) }
+
+    /// First, fast stage of opening: the file bytes and ImageIO's decode, enough to show the original.
+    struct Opened: @unchecked Sendable {
+        let url: URL
+        let data: Data
+        let cgImage: CGImage?
+        var info: OriginalInfo? {
+            guard let cgImage else { return nil }
+            let ext = url.pathExtension.lowercased()
+            let format = UTType(filenameExtension: ext)?.preferredFilenameExtension?.uppercased() ?? ext.uppercased()
+            return OriginalInfo(name: url.lastPathComponent, formatName: format, width: cgImage.width,
+                                height: cgImage.height, fileSize: data.count)
+        }
+        var display: DisplayImage? {
+            cgImage.map { DisplayImage(cgImage: $0, width: $0.width, height: $0.height) }
+        }
+    }
+
+    static func read(url: URL) throws -> Opened {
+        let data = try Data(contentsOf: url)
+        return Opened(url: url, data: data, cgImage: ImageBridge.decodeWithImageIO(data))
+    }
+
+    /// Second stage: RGBA pixels for the encoders.
+    static func finish(_ opened: Opened) throws -> SourceImage {
+        let url = opened.url, data = opened.data
+        let rgba: RGBAImage
+        if let cg = opened.cgImage {
+            rgba = try ImageBridge.rgba(from: cg)
+        } else {
+            rgba = try decodePixels(data, url: url)
+        }
+        guard let display = opened.cgImage ?? ImageBridge.cgImage(from: rgba) else {
+            throw LoadError.unreadable(url.lastPathComponent)
+        }
+        let ext = url.pathExtension.lowercased()
+        let format = UTType(filenameExtension: ext)?.preferredFilenameExtension?.uppercased() ?? ext.uppercased()
+        return SourceImage(url: url, name: url.lastPathComponent, fileSize: data.count, formatName: format,
+                           rgba: rgba, cgImage: display)
+    }
 
     enum LoadError: LocalizedError {
         case unreadable(String)

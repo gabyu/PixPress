@@ -12,8 +12,13 @@ struct EditorView: View {
         HStack(spacing: 0) {
             VStack(spacing: 0) {
                 ZStack {
-                    if let source = model.source {
-                        CompareCanvas(model: model, source: source)
+                    if let image = model.displayImage {
+                        CompareCanvas(model: model, image: image)
+                    } else if model.isLoading {
+                        VStack(spacing: 10) {
+                            ProgressView().controlSize(.regular)
+                            Text("Opening…").font(.system(size: 12)).foregroundStyle(Theme.textSecondary)
+                        }
                     } else {
                         EmptyState(open: model.showOpenPanel)
                     }
@@ -22,9 +27,6 @@ struct EditorView: View {
                             .strokeBorder(Theme.accent, style: StrokeStyle(lineWidth: 2, dash: [8, 5]))
                             .padding(10)
                             .allowsHitTesting(false)
-                    }
-                    if model.isLoading {
-                        ProgressView().controlSize(.large)
                     }
                 }
                 .dropDestination(for: URL.self) { urls, _ in
@@ -41,7 +43,7 @@ struct EditorView: View {
         }
         .background(Theme.canvas)
         .toolbar { toolbar }
-        .navigationTitle(model.source?.name ?? "PixPress")
+        .navigationTitle(model.originalInfo?.name ?? "PixPress")
         .alert("Something went wrong", isPresented: Binding(
             get: { model.errorMessage != nil && model.source == nil },
             set: { if !$0 { model.errorMessage = nil } })
@@ -60,13 +62,20 @@ struct EditorView: View {
             .help("Open an image (⌘O)")
         }
         ToolbarItemGroup(placement: .primaryAction) {
+            Text("\(model.displayPercent)%")
+                .font(.system(size: 12))
+                .monospacedDigit()
+                .foregroundStyle(Theme.textSecondary)
+                .frame(minWidth: 40, alignment: .trailing)
             ControlGroup {
                 Button { model.zoom(by: 1 / 1.25) } label: { Label("Zoom out", systemImage: "minus.magnifyingglass") }
-                Button { model.zoomToFit() } label: { Text("\(Int((model.zoom * 100).rounded()))%").monospacedDigit().frame(minWidth: 44) }
+                Button { model.zoomToFit() } label: { Text("Fit") }
                     .help("Fit to window (⌘0)")
+                Button { model.zoomToActualSize() } label: { Text("1:1") }
+                    .help("Actual size: one image pixel per screen pixel (⌘1)")
                 Button { model.zoom(by: 1.25) } label: { Label("Zoom in", systemImage: "plus.magnifyingglass") }
             }
-            .disabled(model.source == nil)
+            .disabled(model.displayImage == nil)
             Button(action: model.export) {
                 Label("Export", systemImage: "square.and.arrow.down")
             }
@@ -104,8 +113,8 @@ private struct StatusBar: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            if let source = model.source {
-                Text("\(source.formatName) · \(source.width)×\(source.height) · \(Format.bytes(source.fileSize))")
+            if let info = model.originalInfo {
+                Text("\(info.formatName) · \(info.width)×\(info.height) · \(Format.bytes(info.fileSize))")
                     .foregroundStyle(Theme.textSecondary)
                 Spacer()
                 if let message = model.exportMessage {
@@ -131,7 +140,7 @@ private struct StatusBar: View {
                 if let result = model.result {
                     Text("\(result.width)×\(result.height) · \(Format.bytes(result.data.count)) · \(Format.milliseconds(result.duration))")
                         .foregroundStyle(Theme.textSecondary)
-                    SavingsBadge(original: source.fileSize, encoded: result.data.count)
+                    SavingsBadge(original: info.fileSize, encoded: result.data.count)
                 }
             } else {
                 Text("No image open").foregroundStyle(Theme.textSecondary)
