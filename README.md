@@ -27,7 +27,7 @@ file renaming templates.
 - **Default output folder** that you choose once.
 - **Renaming templates** for output files (for example `{name}-{codec}-{width}w`),
   with overwrite / skip / auto-number rules.
-- **Watch folders** (next): pick folders, assign a preset to each, and new images are
+- **Watch folders**: pick folders, assign a preset to each, and new images are
   optimized automatically.
 - **Batch queue** for many files at once, with per-file results.
 - **Pro dark UI** in the spirit of Adobe and Meta's creative tools, and a friendly,
@@ -67,6 +67,10 @@ Or open `PixPress.xcodeproj` in Xcode after `xcodegen generate` and press Run.
 - Presets: the menu at the top of the inspector applies a preset; the ⋯ button saves the
   current setup as a new preset, updates or reverts the active one, or opens Manage Presets (⇧⌘P).
   A dot means the settings changed since the preset was applied.
+- Watch folders (⌥⌘3): drop a folder in, pick a preset and where results go. New images are optimized as they
+  arrive (also those added while PixPress was closed); images already there are left alone unless you choose
+  "Optimize Images Already There" in the ⋯ menu. Files still being copied wait until they are complete, and
+  images made by PixPress are never used as input. It runs while PixPress is open, even with its window closed.
 - Batch (⌥⌘2): drop files or folders, pick a preset or the editor's settings, press Start (⌘↩).
 - File names: tokens `{name} {ext} {codec} {preset} {width} {height} {quality} {date} {time} {n}`.
   PixPress never overwrites the original image.
@@ -80,6 +84,7 @@ Or open `PixPress.xcodeproj` in Xcode after `xcodegen generate` and press Run.
 | `App/Inspector/` | Right panel and the per-codec option panels |
 | `App/Components/` | Theme, shared controls, codec check window |
 | `App/Workflow/` | Presets store and manager, settings window, app settings |
+| `App/Watch/` | Watched folders: loop, file events, view |
 | `App/Batch/` | Batch queue model and view |
 | `Packages/PixCodecs/Sources/PixWorkflow/` | Presets, file naming, output paths, encode pipeline (no UI, tested) |
 | `Tests/PixPressTests/` | App tests: batch processing on disk |

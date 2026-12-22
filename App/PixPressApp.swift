@@ -4,23 +4,40 @@ import SwiftUI
 @main
 struct PixPressApp: App {
     @NSApplicationDelegateAdaptor private var appDelegate: AppDelegate
-    @State private var editor = EditorModel()
-    @State private var settings = AppSettings()
-    @State private var presets = PresetStore()
-    @State private var batch = BatchModel()
+    @State private var editor: EditorModel
+    @State private var settings: AppSettings
+    @State private var presets: PresetStore
+    @State private var batch: BatchModel
+    @State private var watch: WatchModel
     @State private var mode = AppMode.editor
 
     init() {
-        // Files dropped on the Dock icon or opened from Finder ("Open With").
-        AppDelegate.openHandler = { [editor] url in editor.open(url) }
+        // Wire plain objects, then hand them to State: reading a State here would make a new object each time.
+        let editor = EditorModel(), settings = AppSettings(), presets = PresetStore(), watch = WatchModel()
+        editor.outputSettings = { settings.output }
+        watch.preset = { presets.library[$0] }
+        watch.defaultOutput = { settings.output }
+        watch.concurrency = { settings.batchConcurrency }
+        AppDelegate.keepRunning = { watch.isActive }
+        // The unit tests run inside the app: they must not touch the user's folders.
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil { watch.start() }
+
+        _editor = State(initialValue: editor)
+        _settings = State(initialValue: settings)
+        _presets = State(initialValue: presets)
+        _batch = State(initialValue: BatchModel())
+        _watch = State(initialValue: watch)
+        NSWindow.allowsAutomaticWindowTabbing = false
     }
 
     var body: some Scene {
-        Window("PixPress", id: "editor") {
-            RootView(mode: $mode, editor: editor, settings: settings, presets: presets, batch: batch)
+        // A group, used as one window: closing a sole `Window` would quit the app and stop the watched folders.
+        WindowGroup("PixPress", id: "editor") {
+            RootView(mode: $mode, editor: editor, settings: settings, presets: presets, batch: batch,
+                     watch: watch)
                 .frame(minWidth: 980, minHeight: 620)
                 .preferredColorScheme(.dark)
-                .onAppear { editor.outputSettings = { [settings] in settings.output } }
+                .handlesExternalEvents(preferring: ["*"], allowing: ["*"])  // files open in the window already there
         }
         .windowToolbarStyle(.unifiedCompact)
         .defaultSize(width: 1280, height: 820)
@@ -48,18 +65,19 @@ struct PixPressApp: App {
 }
 
 enum AppMode: String, CaseIterable, Identifiable {
-    case editor, batch
+    case editor, batch, watch
     var id: String { rawValue }
-    var label: String { self == .editor ? "Editor" : "Batch" }
+    var label: String { rawValue.capitalized }
 }
 
-/// Switches the main window between the editor and the batch queue.
+/// Switches the main window between the editor, the batch queue and the watched folders.
 struct RootView: View {
     @Binding var mode: AppMode
     @Bindable var editor: EditorModel
     @Bindable var settings: AppSettings
     @Bindable var presets: PresetStore
     @Bindable var batch: BatchModel
+    @Bindable var watch: WatchModel
 
     var body: some View {
         Group {
@@ -72,6 +90,9 @@ struct RootView: View {
                     mode = .editor
                 }
                 .navigationTitle("Batch")
+            case .watch:
+                WatchView(watch: watch, store: presets, settings: settings)
+                    .navigationTitle("Watch Folders")
             }
         }
         .toolbar {
@@ -87,13 +108,13 @@ struct RootView: View {
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    @MainActor static var openHandler: ((URL) -> Void)?
+    /// Watched folders keep working with the window closed; the Dock icon opens it again.
+    @MainActor static var keepRunning: () -> Bool = { false }
 
-    func application(_ application: NSApplication, open urls: [URL]) {
-        Task { @MainActor in
-            if let url = urls.first { AppDelegate.openHandler?(url) }
-        }
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        MainActor.assumeIsolated { !AppDelegate.keepRunning() }
     }
+
 }
 
 private struct AppCommands: Commands {
@@ -119,6 +140,7 @@ private struct AppCommands: Commands {
         CommandGroup(after: .toolbar) {
             Button("Editor") { mode = .editor }.keyboardShortcut("1", modifiers: [.command, .option])
             Button("Batch") { mode = .batch }.keyboardShortcut("2", modifiers: [.command, .option])
+            Button("Watch Folders") { mode = .watch }.keyboardShortcut("3", modifiers: [.command, .option])
             Divider()
             Button(editor.compare == nil ? "Compare Two Versions" : "Stop Comparing") {
                 editor.setComparing(editor.compare == nil)

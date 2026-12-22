@@ -193,7 +193,7 @@ struct BatchView: View {
     }
 }
 
-private struct StatusCell: View {
+struct StatusCell: View {
     let status: BatchItem.Status
 
     var body: some View {

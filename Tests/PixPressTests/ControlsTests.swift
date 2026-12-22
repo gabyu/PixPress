@@ -58,7 +58,7 @@ final class ToolbarControlsTests: XCTestCase {
     }
 
     func testPillsAreSizedToTheirLabels() {
-        XCTAssertLessThan(size(ModeSwitch(mode: .constant(.editor))).width, 135, "was a fixed 160")
+        XCTAssertLessThan(size(ModeSwitch(mode: .constant(.editor))).width, 195, "three labels, no spare room")
         XCTAssertLessThan(size(ZoomControls(model: EditorModel())).width, 125, "was 130")
     }
 }

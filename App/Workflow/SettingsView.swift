@@ -10,7 +10,8 @@ struct SettingsView: View {
 
     var body: some View {
         TabView {
-            OutputSettingsView(settings: settings)
+            Form { OutputFields(output: $settings.output) }
+                .formStyle(.grouped)
                 .tabItem { Label("Output", systemImage: "folder") }
             BatchSettingsView(settings: settings, store: store)
                 .tabItem { Label("Batch", systemImage: "square.stack.3d.up") }
@@ -19,54 +20,53 @@ struct SettingsView: View {
     }
 }
 
-private struct OutputSettingsView: View {
-    @Bindable var settings: AppSettings
-
-    private var output: Binding<OutputSettings> { $settings.output }
+/// Where files go and how they are named: used for the app's default and for each watched folder.
+struct OutputFields: View {
+    @Binding var output: OutputSettings
+    var isDefault = true
 
     var body: some View {
-        Form {
+        Group {
             Section("Save files") {
-                Picker("Location", selection: output.destination) {
+                Picker("Location", selection: $output.destination) {
                     ForEach(OutputSettings.Destination.allCases) { Text($0.label).tag($0) }
                 }
-                if settings.output.destination == .subfolder {
-                    TextField("Subfolder name", text: output.subfolderName)
+                if output.destination == .subfolder {
+                    TextField("Subfolder name", text: $output.subfolderName)
                 }
                 HStack {
-                    LabeledContent(settings.output.destination == .customFolder ? "Folder" : "Default folder") {
-                        Text((settings.output.customFolderPath as NSString).abbreviatingWithTildeInPath)
+                    LabeledContent(output.destination == .customFolder ? "Folder" : "Default folder") {
+                        Text((output.customFolderPath as NSString).abbreviatingWithTildeInPath)
                             .lineLimit(1).truncationMode(.middle)
                             .foregroundStyle(.secondary)
                     }
                     Button("Choose…", action: chooseFolder)
                 }
-                if settings.output.destination != .customFolder {
+                if isDefault, output.destination != .customFolder {
                     Text("The default folder is used when an image has no file of its own.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
             Section("File name") {
-                TextField("Template", text: output.template)
+                TextField("Template", text: $output.template)
                     .font(.system(.body, design: .monospaced))
-                TokenButtons(template: output.template)
+                TokenButtons(template: $output.template)
                 LabeledContent("Example") {
                     Text(example).font(.system(.body, design: .monospaced)).foregroundStyle(.secondary)
                 }
-                Picker("If the file exists", selection: output.conflict) {
+                Picker("If the file exists", selection: $output.conflict) {
                     ForEach(OutputSettings.Conflict.allCases) { Text($0.label).tag($0) }
                 }
                 Text("PixPress never replaces the original image, whatever this is set to.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
-        .formStyle(.grouped)
     }
 
     private var example: String {
         let context = NamingContext(originalName: "IMG_0042", originalExtension: "heic", codec: .webp,
                                     presetName: "Web photo", width: 2048, height: 1536, quality: 75, index: 1)
-        return FileNamer.fileName(template: settings.output.template, context: context)
+        return FileNamer.fileName(template: output.template, context: context)
     }
 
     private func chooseFolder() {
@@ -76,8 +76,8 @@ private struct OutputSettingsView: View {
         panel.canCreateDirectories = true
         panel.prompt = "Choose"
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        settings.output.customFolderPath = url.path
-        settings.output.destination = .customFolder
+        output.customFolderPath = url.path
+        output.destination = .customFolder
     }
 }
 

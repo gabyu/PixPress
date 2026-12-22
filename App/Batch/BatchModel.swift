@@ -111,7 +111,18 @@ final class BatchModel {
         let presetName: String?
         let targetBytes: Int?
         let output: OutputSettings
+        /// Set for watched folders, which run unattended: the file must still look like this and be complete,
+        /// and only files PixPress wrote may be replaced.
+        var watched: FileSignature?
     }
+
+    enum WatchError: LocalizedError {
+        case incomplete
+        var errorDescription: String? { "The file is incomplete" }
+    }
+
+    /// Files that finish together must not pick the same free name.
+    private nonisolated static let writing = NSLock()
 
     func start(settings: ProcessSettings, presetName: String?, targetKB: Double?, output: OutputSettings,
                concurrency: Int) {
@@ -159,6 +170,8 @@ final class BatchModel {
     nonisolated static func process(_ job: Job) -> BatchItem.Status {
         do {
             let data = try Data(contentsOf: job.url)
+            if let expected = job.watched,
+               FileSignature(url: job.url) != expected || !FileCompleteness.isComplete(data) { throw WatchError.incomplete }
             let pixels = try SourceImage.decodePixels(data, url: job.url)
             let out = try Pipeline.run(pixels, settings: job.settings, targetBytes: job.targetBytes)
             let context = NamingContext(
@@ -167,13 +180,21 @@ final class BatchModel {
                 codec: out.settings.encoder.codec, presetName: job.presetName,
                 width: out.width, height: out.height, quality: out.settings.encoder.quality, index: job.index)
             let name = FileNamer.fileName(template: job.output.template, context: context)
-            switch FileNamer.resolve(source: job.url, settings: job.output, fileName: name) {
+            var output = job.output
+            writing.lock()
+            defer { writing.unlock() }
+            if job.watched != nil, output.conflict == .overwrite {
+                let target = FileNamer.outputFolder(for: job.url, settings: output).appendingPathComponent(name)
+                if !OutputMark.isSet(on: target) { output.conflict = .uniqueName }
+            }
+            switch FileNamer.resolve(source: job.url, settings: output, fileName: name) {
             case .skip(let url):
                 return .skipped("\(url.lastPathComponent) exists")
             case .write(let url):
                 try FileManager.default.createDirectory(at: url.deletingLastPathComponent(),
                                                         withIntermediateDirectories: true)
                 try out.data.write(to: url, options: .atomic)
+                OutputMark.set(on: url, size: out.data.count)
                 return .done(output: url, size: out.data.count)
             }
         } catch {

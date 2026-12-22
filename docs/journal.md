@@ -93,3 +93,9 @@
   "File size" lines that only showed with it (the status bar has the size). Last version with it: c095045.
 - Dithering defaults to None. Presets with Reduce palette on keep their mode; presets with the step off that carried
   the old untouched default load with None.
+
+## 2026-12-22: Step 4, comparing two versions and watched folders
+- The left side of the canvas can hold a second version with its own settings (`EditorModel.compare`).
+- Watched folders. Two bugs surfaced while testing closing the window: a sole SwiftUI `Window` quits the app when it
+  closes (now a `WindowGroup` used as one window), and reading `@State` in `App.init` creates throwaway objects, so
+  "Open With" from Finder went to an editor nobody saw. Objects are now created first and handed to `State`.

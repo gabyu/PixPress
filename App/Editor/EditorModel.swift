@@ -344,6 +344,7 @@ final class EditorModel {
                 try FileManager.default.createDirectory(at: url.deletingLastPathComponent(),
                                                         withIntermediateDirectories: true)
                 try result.data.write(to: url, options: .atomic)
+                OutputMark.set(on: url, size: result.data.count)
                 lastExport = url
                 exportMessage = "Saved \(url.lastPathComponent) · \(Format.bytes(result.data.count))"
             } catch {
@@ -368,6 +369,7 @@ final class EditorModel {
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
             try result.data.write(to: url, options: .atomic)
+            OutputMark.set(on: url, size: result.data.count)
             lastExport = url
             exportMessage = "Saved \(url.lastPathComponent) · \(Format.bytes(result.data.count))"
         } catch {

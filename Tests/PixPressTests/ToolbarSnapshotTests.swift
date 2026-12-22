@@ -11,7 +11,7 @@ final class ToolbarSnapshotTests: XCTestCase {
         let editor = EditorModel()
         editor.zoom = 1.851 / editor.pixelScale
         let root = RootView(mode: .constant(.editor), editor: editor, settings: AppSettings(),
-                            presets: PresetStore(), batch: BatchModel())
+                            presets: PresetStore(), batch: BatchModel(), watch: WatchModel())
             .frame(width: 1100, height: 640)
             .preferredColorScheme(.dark)
         let controller = NSHostingController(rootView: root)

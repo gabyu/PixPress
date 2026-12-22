@@ -52,6 +52,11 @@ Runs locally as a Mac app; no server.
   to none. Anti-alias (2x supersampling) was removed on request; its key in old presets is ignored.
 - Comparing two versions: `EditorModel.compare` is a second EditorModel for the left side (settings, result, target);
   zoom, pan and divider stay on the main one. UI that edits or exports uses `model.inspected`.
+- Watch folders: `WatchLedger` (what is new), `WatchScanner`, `OutputMark`, `FileCompleteness` in PixWorkflow; the loop is
+  `App/Watch/WatchModel.swift`. Everything PixPress writes carries the xattr `com.gabyu.PixPress.output` = its size;
+  marked files are never input (also stops loops between two watched folders). ImageIO decodes cut-off JPEG/PNG/HEIC
+  without any error or status, hence `FileCompleteness`. "Replace" in a watched folder only replaces marked files.
+  Unit tests run inside the app, so `PixPressApp.init` must not start the watcher under XCTest.
 - Toolbar controls (`App/Components/ToolbarControls.swift`) are custom: the stock segmented picker's focus ring
   spills out of the pill and fixed frames left gaps. They draw their own ring inside. Zoom shows whole percents.
 - Canvas pointer: decided once in `CanvasPointer` (hand, closed hand, ←|→ near the divider). Do not put `.onHover`

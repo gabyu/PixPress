@@ -39,6 +39,7 @@ profile, both re-created from the Apple Developer account.
 ## Outside the folder
 - Presets: `~/Library/Application Support/PixPress/presets.json` (also exportable from
   Manage Presets as a `.pixpresets` file). Back this up to keep your presets.
+- Watched folders: `watch-folders.json` (and `watch-state.json`, what was already processed) in the same folder.
 - Preferences (output folder, file-name template, batch settings):
   `~/Library/Preferences/com.gabyu.PixPress.plist`.
 
