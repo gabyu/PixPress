@@ -101,3 +101,5 @@
   "Open With" from Finder went to an editor nobody saw. Objects are now created first and handed to `State`.
 - App icon (a smiling picture being squeezed, drawn by `scripts/make-icon.swift`), About window with all license
   texts, and `scripts/release.sh`. The keychain only has an "Apple Development" certificate, so the DMG is ad hoc.
+- Icon redone after Gabriel's feedback: the smiling picture was rejected; three proposals (`docs/icons`), the flat one
+  chosen with a glass bolt and a slim relief (`scripts/make-icon.swift`). No heavy shadows, nothing like proposal 3.

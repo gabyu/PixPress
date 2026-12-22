@@ -1,130 +1,121 @@
-// Draws the PixPress app icon (original artwork) at every size into the asset catalog.
+// Draws the PixPress app icon (original artwork: a glass bolt on blue) at every size into the asset catalog.
 // Usage: swift scripts/make-icon.swift [output folder]
 import AppKit
+import SwiftUI
 
 let out = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "App/Assets.xcassets/AppIcon.appiconset"
+let space = CGColorSpace(name: CGColorSpace.sRGB)!
 
 func rgb(_ hex: Int, _ a: CGFloat = 1) -> CGColor {
     CGColor(srgbRed: CGFloat(hex >> 16 & 255) / 255, green: CGFloat(hex >> 8 & 255) / 255, blue: CGFloat(hex & 255) / 255, alpha: a)
 }
 
-/// A rounded card that bulges sideways, as if gently pressed from above and below.
-func cushion(_ r: CGRect, corner c: CGFloat, bulge b: CGFloat) -> CGPath {
-    let p = CGMutablePath()
-    p.move(to: CGPoint(x: r.minX + c, y: r.minY))
-    p.addQuadCurve(to: CGPoint(x: r.maxX - c, y: r.minY), control: CGPoint(x: r.midX, y: r.minY + b * 0.35))
-    p.addCurve(to: CGPoint(x: r.maxX - c, y: r.maxY), control1: CGPoint(x: r.maxX + b, y: r.minY),
-               control2: CGPoint(x: r.maxX + b, y: r.maxY))
-    p.addQuadCurve(to: CGPoint(x: r.minX + c, y: r.maxY), control: CGPoint(x: r.midX, y: r.maxY - b * 0.35))
-    p.addCurve(to: CGPoint(x: r.minX + c, y: r.minY), control1: CGPoint(x: r.minX - b, y: r.maxY),
-               control2: CGPoint(x: r.minX - b, y: r.minY))
-    p.closeSubpath()
-    return p
-}
+/// Drawing helpers on a 1024 canvas with y growing downwards. Shadows ignore the transform, hence `scale`.
+struct Pen {
+    let g: CGContext
+    var scale: CGFloat { CGFloat(g.width) / 1024 }
 
-func draw(_ g: CGContext, small: Bool) {
-    // y grows downwards, canvas 1024
-    g.translateBy(x: 0, y: 1024)
-    g.scaleBy(x: 1, y: -1)
-    let space = CGColorSpace(name: CGColorSpace.sRGB)!
-    func fill(_ path: CGPath, _ colors: [CGColor], from y0: CGFloat, to y1: CGFloat) {
-        g.saveGState()
-        g.addPath(path); g.clip()
-        g.drawLinearGradient(CGGradient(colorsSpace: space, colors: colors as CFArray, locations: nil)!,
-                             start: CGPoint(x: 0, y: y0), end: CGPoint(x: 0, y: y1), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
-        g.restoreGState()
+    func clipped(_ path: CGPath, _ body: () -> Void) {
+        g.saveGState(); g.addPath(path); g.clip(); body(); g.restoreGState()
     }
-    func shadow(_ dy: CGFloat, _ blur: CGFloat, _ color: CGColor, _ body: () -> Void) {
+    func fill(_ path: CGPath, _ color: CGColor) { g.addPath(path); g.setFillColor(color); g.fillPath() }
+    func linear(_ path: CGPath, _ stops: [(CGFloat, CGColor)], from a: CGPoint, to b: CGPoint) {
+        clipped(path) {
+            g.drawLinearGradient(gradient(stops), start: a, end: b, options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+        }
+    }
+    func vertical(_ path: CGPath, _ stops: [(CGFloat, CGColor)]) {
+        let r = path.boundingBoxOfPath
+        linear(path, stops, from: CGPoint(x: 0, y: r.minY), to: CGPoint(x: 0, y: r.maxY))
+    }
+    func radial(_ path: CGPath, _ stops: [(CGFloat, CGColor)], at c: CGPoint, radius: CGFloat) {
+        clipped(path) {
+            g.drawRadialGradient(gradient(stops), startCenter: c, startRadius: 0, endCenter: c, endRadius: radius, options: [])
+        }
+    }
+    func gradient(_ stops: [(CGFloat, CGColor)]) -> CGGradient {
+        CGGradient(colorsSpace: space, colors: stops.map(\.1) as CFArray, locations: stops.map(\.0))!
+    }
+    func shadowed(dx: CGFloat = 0, dy: CGFloat, blur: CGFloat, _ color: CGColor, _ body: () -> Void) {
         g.saveGState()
-        let s = CGFloat(g.width) / 1024  // shadows ignore the transform
-        g.setShadow(offset: CGSize(width: 0, height: -dy * s), blur: blur * s, color: color)
+        g.setShadow(offset: CGSize(width: dx * scale, height: -dy * scale), blur: blur * scale, color: color)
         body()
         g.restoreGState()
     }
-
-    // Tile
-    let tile = CGPath(roundedRect: CGRect(x: 100, y: 100, width: 824, height: 824), cornerWidth: 186, cornerHeight: 186, transform: nil)
-    shadow(12, 24, rgb(0x000000, 0.35)) { g.addPath(tile); g.setFillColor(rgb(0xF4602A)); g.fillPath() }
-    fill(tile, [rgb(0xFFA64D), rgb(0xF4552A)], from: 100, to: 924)
-
-    // Card
-    let card = cushion(small ? CGRect(x: 180, y: 270, width: 664, height: 500) : CGRect(x: 212, y: 314, width: 600, height: 466),
-                       corner: 90, bulge: 70)
-    shadow(26, 44, rgb(0x7A1E00, 0.45)) { g.addPath(card); g.setFillColor(rgb(0xFFFFFF)); g.fillPath() }
-    fill(card, [rgb(0xFFFFFF), rgb(0xFBEBDD)], from: 330, to: 750)
-
-    // Picture on the card
-    let photoRect = small ? CGRect(x: 230, y: 325, width: 564, height: 390) : CGRect(x: 256, y: 360, width: 512, height: 374)
-    let photo = cushion(photoRect, corner: 70, bulge: small ? 50 : 60)
-    fill(photo, [rgb(0x5CC8FF), rgb(0xBDEBFF)], from: photoRect.minY, to: photoRect.maxY)
-    g.saveGState()
-    g.addPath(photo); g.clip()
-    if !small {
-        g.setFillColor(rgb(0xFFD84A)); g.fillEllipse(in: CGRect(x: 640, y: 384, width: 92, height: 92))
-    }
-    func hill(_ color: CGColor, _ cx: CGFloat, _ top: CGFloat, _ w: CGFloat) {
-        g.setFillColor(color); g.fillEllipse(in: CGRect(x: cx - w / 2, y: top, width: w, height: w * 0.8))
-    }
-    let ground = photoRect.maxY
-    hill(rgb(0x2FB67C), 700, ground - 96, 560)
-    hill(rgb(0x4FD08F), 330, ground - 84, 620)
-    g.restoreGState()
-
-    // Face
-    let ink = rgb(0x24304A), cy: CGFloat = small ? 500 : 526, spread: CGFloat = small ? 120 : 92
-    let eye = small ? CGSize(width: 76, height: 100) : CGSize(width: 50, height: 66)
-    for side in [-1.0, 1.0] as [CGFloat] {
-        let x = 512 + side * spread
-        g.setFillColor(ink)
-        g.fillEllipse(in: CGRect(x: x - eye.width / 2, y: cy - eye.height / 2, width: eye.width, height: eye.height))
-        if !small {
-            g.setFillColor(rgb(0xFFFFFF)); g.fillEllipse(in: CGRect(x: x - 14, y: cy - 24, width: 20, height: 22))
-            g.setFillColor(rgb(0xFF7E8A, 0.75)); g.fillEllipse(in: CGRect(x: x + side * 62 - 34, y: cy + 26, width: 68, height: 42))
+    /// Shading along the inside edge of a shape.
+    func inner(_ path: CGPath, dy: CGFloat, blur: CGFloat, _ color: CGColor) {
+        clipped(path) {
+            shadowed(dy: dy, blur: blur, color) {
+                g.addRect(CGRect(x: -500, y: -500, width: 2024, height: 2024)); g.addPath(path)
+                g.setFillColor(rgb(0)); g.fillPath(using: .evenOdd)
+            }
         }
-    }
-    g.setStrokeColor(ink)
-    g.setLineCap(.round)
-    g.setLineWidth(small ? 38 : 20)
-    let m: CGFloat = small ? 62 : 46, my = cy + (small ? 62 : 32)
-    g.move(to: CGPoint(x: 512 - m, y: my))
-    g.addQuadCurve(to: CGPoint(x: 512 + m, y: my), control: CGPoint(x: 512, y: my + (small ? 76 : 62)))
-    g.strokePath()
-
-    guard !small else { return }
-    // Pixels popping off: what the file no longer carries.
-    let pixels: [(CGFloat, CGFloat, CGFloat, CGFloat, Int)] = [
-        (716, 222, 66, 12, 0xFFFFFF), (806, 182, 42, -10, 0xFFE27A), (818, 262, 32, 20, 0x8FE0FF), (644, 178, 32, -16, 0x8FE0FF)]
-    for (x, y, size, angle, color) in pixels {
-        g.saveGState()
-        g.translateBy(x: x, y: y); g.rotate(by: angle * .pi / 180)
-        g.addPath(CGPath(roundedRect: CGRect(x: -size / 2, y: -size / 2, width: size, height: size),
-                         cornerWidth: size * 0.22, cornerHeight: size * 0.22, transform: nil))
-        g.setFillColor(rgb(color)); g.fillPath()
-        g.restoreGState()
-    }
-    // Squeeze marks above and below
-    g.setStrokeColor(rgb(0xFFFFFF, 0.9)); g.setLineWidth(24)
-    for (x0, x1, y, dy) in [(400.0, 624.0, 256.0, 26.0), (400.0, 624.0, 838.0, -26.0)] as [(CGFloat, CGFloat, CGFloat, CGFloat)] {
-        g.move(to: CGPoint(x: x0, y: y))
-        g.addQuadCurve(to: CGPoint(x: x1, y: y), control: CGPoint(x: (x0 + x1) / 2, y: y + dy))
-        g.strokePath()
     }
 }
 
-func png(_ px: Int, small: Bool) -> Data {
-    let g = CGContext(data: nil, width: px, height: px, bitsPerComponent: 8, bytesPerRow: 0,
-                      space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-    g.interpolationQuality = .high
-    g.scaleBy(x: CGFloat(px) / 1024, y: CGFloat(px) / 1024)
-    draw(g, small: small)
-    return NSBitmapImageRep(cgImage: g.makeImage()!).representation(using: .png, properties: [:])!
+func tile(_ inset: CGFloat = 0) -> CGPath {
+    let r = CGRect(x: 100, y: 100, width: 824, height: 824).insetBy(dx: inset, dy: inset)
+    return RoundedRectangle(cornerRadius: 186 - inset, style: .continuous).path(in: r).cgPath
+}
+
+func bolt(rounding r: CGFloat, size: CGFloat = 1) -> CGPath {
+    let p = CGMutablePath()
+    p.addLines(between: [(604, 206), (322, 556), (482, 556), (420, 818), (702, 468), (542, 468)].map { CGPoint(x: $0.0, y: $0.1) })
+    p.closeSubpath()
+    let round = p.union(p.copy(strokingWithWidth: r * 2, lineCap: .round, lineJoin: .round, miterLimit: 10))
+    var t = CGAffineTransform(translationX: 512, y: 512).scaledBy(x: size, y: size).translatedBy(x: -512, y: -512)
+    return round.copy(using: &t)!
+}
+
+let xcodeBlue: [(CGFloat, CGColor)] = [(0, rgb(0x01A4FF)), (0.5, rgb(0x148AFB)), (1, rgb(0x2668F8))]
+
+/// Flat blue tile, a white glass bolt with a slim edge of light and a soft blue relief below it.
+func icon(_ p: Pen, small: Bool) {
+    p.shadowed(dy: 10, blur: 20, rgb(0x000000, 0.25)) { p.fill(tile(), rgb(0x148AFB)) }
+    p.vertical(tile(), xcodeBlue)
+    p.clipped(tile()) {
+        p.g.addPath(tile()); p.g.setLineWidth(8); p.g.setStrokeColor(rgb(0x7FDBFF, 0.55)); p.g.strokePath()
+    }
+    let b = bolt(rounding: 34, size: small ? 0.96 : 0.88)
+    guard !small else { return p.fill(b, rgb(0xFFFFFF)) }
+
+    // Relief: the thickness of the glass, then a soft blue shade on the tile. No black.
+    var down = CGAffineTransform(translationX: 0, y: 11)
+    let edge = b.union(b.copy(using: &down)!)
+    p.shadowed(dy: 12, blur: 30, rgb(0x0A3FC0, 0.5)) { p.fill(edge, rgb(0x8CC9FF)) }
+    p.vertical(edge, [(0, rgb(0xBFE6FF)), (1, rgb(0x86BDFF))])
+
+    // Glass: white, letting some blue through towards the bottom
+    p.vertical(b, [(0, rgb(0xFFFFFF)), (0.45, rgb(0xE9F5FF)), (1, rgb(0xAFD5FF))])
+    p.clipped(b) {  // a pane of light across the upper left
+        let pane = CGMutablePath()
+        pane.addLines(between: [CGPoint(x: 0, y: 0), CGPoint(x: 1024, y: 0), CGPoint(x: 1024, y: 300), CGPoint(x: 0, y: 700)])
+        pane.closeSubpath()
+        p.linear(pane, [(0, rgb(0xFFFFFF, 0.95)), (1, rgb(0xFFFFFF, 0.6))], from: CGPoint(x: 0, y: 240), to: CGPoint(x: 0, y: 560))
+    }
+    p.inner(b, dy: -5, blur: 12, rgb(0x5FAEFF, 0.55))
+    p.clipped(b) { p.g.addPath(b); p.g.setLineWidth(7); p.g.setStrokeColor(rgb(0xFFFFFF, 0.95)); p.g.strokePath() }
+}
+
+func image(_ px: Int, small: Bool) -> CGImage {
+    let g = CGContext(data: nil, width: px, height: px, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    g.translateBy(x: 0, y: CGFloat(px))
+    g.scaleBy(x: CGFloat(px) / 1024, y: -CGFloat(px) / 1024)
+    icon(Pen(g: g), small: small)
+    return g.makeImage()!
+}
+
+func save(_ image: CGImage, _ name: String) throws {
+    try NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])!
+        .write(to: URL(fileURLWithPath: out).appendingPathComponent(name))
 }
 
 var entries: [[String: String]] = []
 for size in [16, 32, 128, 256, 512] {
     for scale in [1, 2] {
         let name = "icon_\(size)x\(size)\(scale == 2 ? "@2x" : "").png"
-        try png(size * scale, small: size <= 32).write(to: URL(fileURLWithPath: out).appendingPathComponent(name))
+        try save(image(size * scale, small: size <= 32), name)
         entries.append(["idiom": "mac", "size": "\(size)x\(size)", "scale": "\(scale)x", "filename": name])
     }
 }
