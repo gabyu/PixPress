@@ -15,7 +15,7 @@ struct SettingsView: View {
             BatchSettingsView(settings: settings, store: store)
                 .tabItem { Label("Batch", systemImage: "square.stack.3d.up") }
         }
-        .frame(width: 560)
+        .frame(width: 560, height: 600)
     }
 }
 

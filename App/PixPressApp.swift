@@ -29,6 +29,7 @@ struct PixPressApp: App {
         Window("Presets", id: "presets") {
             PresetManagerView(store: presets, model: editor)
                 .frame(minWidth: 640, minHeight: 420)
+                .preferredColorScheme(.dark)
         }
         .defaultSize(width: 760, height: 520)
 
@@ -41,6 +42,7 @@ struct PixPressApp: App {
 
         Settings {
             SettingsView(settings: settings, store: presets)
+                .preferredColorScheme(.dark)
         }
     }
 }
