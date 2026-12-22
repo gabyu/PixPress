@@ -56,15 +56,11 @@ Or open `PixPress.xcodeproj` in Xcode after `xcodegen generate` and press Run.
 - Target size (off by default): turn it on, then drag the "Fit under" bar (left = current size, right = smaller) and release; PixPress finds the highest quality under it. You can also type a size in KB and press Return.
 - Export with the button at the bottom right or ⌘S: saved to the output folder with your file-name template (Settings, ⌘,).
   ⇧⌘S asks where to save. The Codec Check window is in the Help menu.
-- Reduce palette: pick the number of colors and a dithering mode. Floyd–Steinberg, Stucki and
+- Reduce palette: pick the number of colors and, if you want, a dithering mode (none by default). Floyd–Steinberg, Stucki and
   Atkinson diffuse the error; Bayer 2×2/4×4/8×8 and random noise use thresholds; Halftone makes
   clustered dots (dot size 3 px and up, any angle); Lattice-Boltzmann is a slow, edge-keeping method
   that dithers each channel on an even grid (colors → levels² per channel: 8, 27, 64, 125, 216).
   Sliders: error strength or spread, dot size and angle, iterations. Everything updates the live preview.
-  **Anti-alias** (every mode) dithers at twice the size, then scales down to the target size: smoother
-  tones, but the result is full color (not indexed), so the file can be larger, and it takes about
-  four times the work. With Anti-alias on, the panel also shows the resulting color count and file size, updating live (hidden when it is off). It smooths dither
-  patterns, not hard shape edges (crisp content without dithering is unchanged).
 - Presets: the menu at the top of the inspector applies a preset; the ⋯ button saves the
   current setup as a new preset, updates or reverts the active one, or opens Manage Presets (⇧⌘P).
   A dot means the settings changed since the preset was applied.

@@ -55,6 +55,15 @@ public struct PaletteStep: Equatable, Codable, Sendable {
     public var enabled = false
     public var options = PaletteOptions()
     public init() {}
+
+    /// Floyd–Steinberg used to be the default, so presets saved with this step off all carry it untouched.
+    /// Load those with today's default (no dithering); a step that is on keeps exactly what was saved.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        enabled = try c.decode(Bool.self, forKey: .enabled)
+        options = try c.decode(PaletteOptions.self, forKey: .options)
+        if !enabled, options.mode == .floydSteinberg, options.amount == 1 { options.mode = .none }
+    }
 }
 
 /// Everything that decides the output file. Presets store this.
@@ -76,7 +85,7 @@ public struct ProcessSettings: Equatable, Codable, Sendable {
             }
         }
         if palette.enabled {
-            parts.append("\(palette.options.colors) colors" + (palette.options.antiAlias ? ", anti-aliased" : ""))
+            parts.append("\(palette.options.colors) colors")
         }
         return parts.joined(separator: " · ")
     }
@@ -91,9 +100,6 @@ public enum Pipeline {
         public let settings: ProcessSettings
         /// False when a size target was asked and even the lowest quality is larger.
         public let fitsTarget: Bool
-        /// Distinct colours in the pixels that were encoded, when Reduce palette is on (nil when off).
-        /// With anti-alias this is the smoothed, full-colour count.
-        public let colorCount: Int?
     }
 
     public static func resize(_ image: RGBAImage, to options: ResizeOptions) throws -> RGBAImage {
@@ -103,21 +109,10 @@ public enum Pipeline {
     }
 
     /// Resize, then reduce the palette: the pixels handed to the encoder.
-    /// With anti-alias the original is resized straight to twice the target size, dithered there,
-    /// and averaged down to the target (one resample, not two).
     public static func prepare(_ source: RGBAImage, settings: ProcessSettings) throws -> RGBAImage {
-        guard settings.palette.enabled else { return try resize(source, to: settings.resize) }
-        guard settings.palette.options.antiAlias else {
-            return try PixCodecs.reducePalette(try resize(source, to: settings.resize), options: settings.palette.options)
-        }
-        let r = settings.resize
-        let small = try resize(source, to: r)   // the sharp target-size picture the palette is chosen from
-        let target = (small.width, small.height)
-        let big = try PixCodecs.resize(source, width: target.0 * 2, height: target.1 * 2,
-                                       method: r.enabled ? r.method : .lanczos3,
-                                       premultiply: r.enabled ? r.premultiplyAlpha : true,
-                                       linearRGB: r.enabled ? r.linearRGB : true)
-        return try PixCodecs.reducePaletteSupersampled(big, paletteFrom: small, options: settings.palette.options)
+        let resized = try resize(source, to: settings.resize)
+        guard settings.palette.enabled else { return resized }
+        return try PixCodecs.reducePalette(resized, options: settings.palette.options)
     }
 
     /// Encode with `settings`; with `targetBytes`, search the highest quality that fits first.
@@ -127,11 +122,10 @@ public enum Pipeline {
     }
 
     public static func encode(prepared: RGBAImage, settings: ProcessSettings, targetBytes: Int? = nil) throws -> Output {
-        let colors = settings.palette.enabled ? PixCodecs.countColors(prepared) : nil
         guard let targetBytes, settings.encoder.supportsTargetSize else {
             let data = try PixCodecs.encode(prepared, settings: settings.encoder)
             return Output(data: data, width: prepared.width, height: prepared.height, settings: settings,
-                          fitsTarget: true, colorCount: colors)
+                          fitsTarget: true)
         }
         let outcome = try QualitySearch.best(targetBytes: targetBytes) { q in
             var s = settings
@@ -140,6 +134,6 @@ public enum Pipeline {
             return ((s, data), data.count)
         }
         return Output(data: outcome.output.1, width: prepared.width, height: prepared.height,
-                      settings: outcome.output.0, fitsTarget: outcome.fits, colorCount: colors)
+                      settings: outcome.output.0, fitsTarget: outcome.fits)
     }
 }

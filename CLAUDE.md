@@ -48,13 +48,8 @@ Runs locally as a Mac app; no server.
   Lattice-Boltzmann (Hagenburg et al. 2009) is binary per channel, so it dithers on an even grid of
   floor(cbrt(colors)) levels per channel instead of the libimagequant palette. Output is deterministic
   (no random seeds that change between runs), which the live preview needs.
-- Anti-alias (`PaletteOptions.antiAlias`) = supersampling: `Pipeline.prepare` resizes the ORIGINAL straight to 2x
-  the target, `PixCodecs.reducePaletteSupersampled` dithers it with a palette chosen from the sharp target-size
-  image (`pix_palette_reduce_with_source`; a palette from the 2x copy let upscale ramps pull the transparent
-  entry off alpha 0), then `pix_box_downscale2` averages 2x2 blocks (alpha-weighted). Halftone dotSize is in
-  final pixels (doubled internally). Output is full colour, so `Pipeline.Output.colorCount` jumps and
-  indexed PNG sizes grow. It does nothing to crisp, undithered content. (An earlier Gaussian-blur version,
-  b1c5dfe, was replaced on request.)
+- Dithering is off by default. `PaletteStep` decoding maps the old untouched default (step off, Floyd–Steinberg 1.0)
+  to none. Anti-alias (2x supersampling) was removed on request; its key in old presets is ignored.
 - Toolbar controls (`App/Components/ToolbarControls.swift`) are custom: the stock segmented picker's focus ring
   spills out of the pill and fixed frames left gaps. They draw their own ring inside. Zoom shows whole percents.
 - Canvas pointer: decided once in `CanvasPointer` (hand, closed hand, ←|→ near the divider). Do not put `.onHover`

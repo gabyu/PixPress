@@ -87,3 +87,9 @@
   Updating a preset stores the target only when the switch is on.
 - Export moved from the toolbar to a full-width accent button under the inspector, first level with
   the status bar, then as tall as a collapsed section row (40 pt, `Theme.rowHeight`) at Gabriel's request.
+
+## 2026-12-22: Anti-alias removed, no dithering by default
+- Gabriel found Anti-alias useless: removed the option, the 2x pipeline, its C helpers, and the "Result colors" and
+  "File size" lines that only showed with it (the status bar has the size). Last version with it: c095045.
+- Dithering defaults to None. Presets with Reduce palette on keep their mode; presets with the step off that carried
+  the old untouched default load with None.

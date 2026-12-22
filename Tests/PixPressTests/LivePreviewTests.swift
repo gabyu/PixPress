@@ -15,7 +15,7 @@ final class LivePreviewTests: XCTestCase {
         }
     }
 
-    func testAntiAliasUpdatesThePreviewColorCountAndFileSize() async throws {
+    func testPaletteAndDitheringUpdateTheResult() async throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("PixPressLive-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -32,44 +32,20 @@ final class LivePreviewTests: XCTestCase {
         try await waitUntil("first encode") { model.result != nil && !model.isEncoding }
 
         model.codec = .oxipng
+        try await waitUntil("full colour PNG") { model.result?.settings == model.settings && !model.isEncoding }
+        let full = try XCTUnwrap(model.result)
+
         model.settings.palette.enabled = true
         model.settings.palette.options.colors = 8
+        XCTAssertEqual(model.settings.palette.options.mode, DitherMode.none, "no dithering unless it is chosen")
+        try await waitUntil("8 colours") { model.result?.settings == model.settings && !model.isEncoding }
+        let plain = try XCTUnwrap(model.result)
+        XCTAssertLessThan(plain.data.count, full.data.count)
+
         model.settings.palette.options.mode = .floydSteinberg
-        try await waitUntil("indexed preview") { (model.result?.colorCount ?? 99_999) <= 8 && !model.isEncoding }
-        let indexed = try XCTUnwrap(model.result)
-        XCTAssertEqual(indexed.preview.width, 160)
-
-        model.settings.palette.options.antiAlias = true
-        try await waitUntil("anti-aliased preview") { (model.result?.colorCount ?? 0) > 50 && !model.isEncoding }
-        let smooth = try XCTUnwrap(model.result)
-        XCTAssertGreaterThan(smooth.data.count, indexed.data.count, "full colour should cost bytes")
-        XCTAssertEqual(smooth.width, indexed.width, "scaled back to the target size")
-        XCTAssertEqual(smooth.preview.width, indexed.preview.width)
-        XCTAssertEqual(smooth.settings.palette.options.antiAlias, true)
-
-        // With Anti-alias on, colors and file size show under the palette controls.
-        let png = try SnapshotTests.render(
-            InspectorView(model: model, presets: PresetStore()).frame(width: 300, height: 760)
-                .background(Theme.panel).environment(\.colorScheme, .dark),
-            size: CGSize(width: 300, height: 760))
-        let out = FileManager.default.temporaryDirectory.appendingPathComponent("pixpress-inspector-antialias.png")
-        try png.write(to: out)
-        print("SNAPSHOT \(out.path)")
-
-        // Turning it off returns to the indexed result.
-        model.settings.palette.options.antiAlias = false
-        try await waitUntil("indexed again") { (model.result?.colorCount ?? 99_999) <= 8 && !model.isEncoding }
-    }
-
-    func testAntiAliasRidesAlongWithAppliedPresets() async throws {
-        let model = EditorModel()
-        var s = ProcessSettings(encoder: .defaults(for: .oxipng))
-        s.palette.enabled = true
-        s.palette.options.antiAlias = true
-        model.apply(Preset(name: "Soft", settings: s))
-        XCTAssertTrue(model.settings.palette.options.antiAlias)
-        XCTAssertFalse(model.isModified)
-        model.settings.palette.options.antiAlias = false
-        XCTAssertTrue(model.isModified, "toggling it counts as changing the preset")
+        try await waitUntil("dithered") { model.result?.settings == model.settings && !model.isEncoding }
+        let dithered = try XCTUnwrap(model.result)
+        XCTAssertNotEqual(dithered.data, plain.data)
+        XCTAssertEqual(dithered.preview.width, 160)
     }
 }

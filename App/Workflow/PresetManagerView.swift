@@ -139,9 +139,7 @@ private struct PresetDetail: View {
     private var paletteText: String {
         let p = preset.settings.palette
         guard p.enabled else { return "Off" }
-        var text = "\(p.options.colors) colors, \(p.options.mode.displayName)"
-        if p.options.antiAlias { text += ", anti-aliased" }
-        return text
+        return "\(p.options.colors) colors, \(p.options.mode.displayName)"
     }
 
     private var resizeText: String {

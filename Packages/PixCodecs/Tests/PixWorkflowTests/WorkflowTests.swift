@@ -191,67 +191,21 @@ final class DitherPipelineTests: XCTestCase {
     }
 }
 
-final class SupersamplePipelineTests: XCTestCase {
-    func image(width: Int = 160, height: Int = 120) -> RGBAImage {
-        var px = [UInt8](repeating: 255, count: width * height * 4)
-        for y in 0..<height { for x in 0..<width {
-            let i = (y * width + x) * 4
-            px[i] = UInt8(x * 255 / (width - 1)); px[i + 1] = UInt8(y * 255 / (height - 1)); px[i + 2] = UInt8((x + y) % 256)
-        } }
-        return RGBAImage(width: width, height: height, pixels: px)
+final class PaletteDefaultsTests: XCTestCase {
+    private func step(_ json: String) throws -> PaletteStep {
+        try JSONDecoder().decode(PaletteStep.self, from: json.data(using: .utf8)!)
     }
 
-    func test2xResizeStraightFromTheOriginalNotFromTheResizedCopy() throws {
-        var s = ProcessSettings(encoder: .qoi)
-        s.resize.enabled = true
-        s.resize.mode = .fitWithin
-        s.resize.width = 80
-        s.resize.height = 80
-        s.palette.enabled = true
-        s.palette.options.colors = 8
-        s.palette.options.mode = .bayer4
-        s.palette.options.antiAlias = true
-        let source = image()
-        let out = try Pipeline.prepare(source, settings: s)
-        XCTAssertEqual(out.width, 80)
-        XCTAssertEqual(out.height, 60)
-        // Same as: resize original to 2× the target, dither there, average down.
-        let big = try PixCodecs.resize(source, width: 160, height: 120, method: s.resize.method,
-                                       premultiply: s.resize.premultiplyAlpha, linearRGB: s.resize.linearRGB)
-        let small = try Pipeline.resize(source, to: s.resize)
-        XCTAssertEqual(out, try PixCodecs.reducePaletteSupersampled(big, paletteFrom: small, options: s.palette.options))
+    func testOldPresetsWithTheStepOffGetTheNewDefault() throws {
+        XCTAssertEqual(ProcessSettings().palette.options.mode, DitherMode.none)
+        let off = try step(#"{"enabled":false,"options":{"colors":256,"mode":"floydSteinberg","amount":1,"antiAlias":false}}"#)
+        XCTAssertEqual(off, PaletteStep())
     }
 
-    func testWithoutResizeTheTargetIsTheSourceSize() throws {
-        var s = ProcessSettings(encoder: .qoi)
-        s.palette.enabled = true
-        s.palette.options.antiAlias = true
-        let out = try Pipeline.prepare(image(width: 51, height: 37), settings: s)
-        XCTAssertEqual(out.width, 51)
-        XCTAssertEqual(out.height, 37)
-    }
-
-    func testColourCountFileSizeAndPresets() throws {
-        func settings(_ aa: Bool, palette: Bool = true) -> ProcessSettings {
-            var s = ProcessSettings(encoder: .oxipng(.init()))
-            s.palette.enabled = palette
-            s.palette.options.colors = 8
-            s.palette.options.antiAlias = aa
-            return s
-        }
-        let plain = try Pipeline.run(image(), settings: settings(false))
-        let smooth = try Pipeline.run(image(), settings: settings(true))
-        XCTAssertNil(try Pipeline.run(image(), settings: settings(false, palette: false)).colorCount)
-        XCTAssertLessThanOrEqual(try XCTUnwrap(plain.colorCount), 8)
-        XCTAssertGreaterThan(try XCTUnwrap(smooth.colorCount), 8 * 4, "averaged 2×2 blocks make many in-between colours")
-        XCTAssertGreaterThan(smooth.data.count, plain.data.count, "full colour costs bytes")
-
-        var lib = PresetLibrary()
-        let p = lib.add(name: "AA", settings: settings(true))
-        XCTAssertEqual(try PresetLibrary.decode(lib.encoded())[p.id]?.settings.palette.options.antiAlias, true)
-        XCTAssertTrue(settings(true).summary.contains("anti-aliased"))
-        XCTAssertFalse(settings(false).summary.contains("anti-aliased"))
-        let old = try JSONDecoder().decode(PaletteStep.self, from: #"{"enabled":true,"options":{"colors":32,"mode":"bayer4"}}"#.data(using: .utf8)!)
-        XCTAssertFalse(old.options.antiAlias)
+    func testChosenDitheringIsKept() throws {
+        let on = try step(#"{"enabled":true,"options":{"colors":16,"mode":"floydSteinberg","amount":1}}"#)
+        XCTAssertEqual(on.options.mode, .floydSteinberg)
+        let tuned = try step(#"{"enabled":false,"options":{"colors":16,"mode":"halftone","amount":1}}"#)
+        XCTAssertEqual(tuned.options.mode, .halftone)
     }
 }

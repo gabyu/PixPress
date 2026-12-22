@@ -23,7 +23,7 @@ static inline float clamp_f(float v, float lo, float hi) { return v < lo ? lo : 
 
 void pix_palette_default_options(pix_palette_options *o) {
   o->colors = 256;
-  o->mode = PIX_DITHER_FLOYD_STEINBERG;
+  o->mode = PIX_DITHER_NONE;
   o->amount = 1.0f;
   o->dot_size = 6;
   o->angle = 45.0f;
@@ -445,71 +445,11 @@ static int lb_reduce(const uint8_t *rgba, int w, int h, const pix_palette_option
   return PIX_OK;
 }
 
-// ------------------------------------------------------------------ anti-alias
-
-// Exact 2x2 box downscale. Used after dithering at twice the target size: the dots of the 2x image
-// average into intermediate tones, which is what removes the jagged look (and makes the result
-// full colour). Colour is weighted by alpha so invisible pixels never tint visible ones.
-int pix_box_downscale2(const uint8_t *src, int dst_width, int dst_height, uint8_t *dst) {
-  if (!src || !dst || dst_width <= 0 || dst_height <= 0) return PIX_ERR_ARGS;
-  const size_t sw = (size_t)dst_width * 2;
-  for (int y = 0; y < dst_height; y++) {
-    for (int x = 0; x < dst_width; x++) {
-      const uint8_t *p[4] = {
-        &src[((size_t)(2 * y) * sw + 2 * x) * 4], &src[((size_t)(2 * y) * sw + 2 * x + 1) * 4],
-        &src[((size_t)(2 * y + 1) * sw + 2 * x) * 4], &src[((size_t)(2 * y + 1) * sw + 2 * x + 1) * 4]};
-      unsigned asum = 0, rsum = 0, gsum = 0, bsum = 0;
-      for (int k = 0; k < 4; k++) {
-        asum += p[k][3];
-        rsum += (unsigned)p[k][0] * p[k][3];
-        gsum += (unsigned)p[k][1] * p[k][3];
-        bsum += (unsigned)p[k][2] * p[k][3];
-      }
-      uint8_t *out = &dst[((size_t)y * dst_width + x) * 4];
-      if (asum == 0) {  // nothing visible: keep the first pixel's colour, fully transparent
-        out[0] = p[0][0]; out[1] = p[0][1]; out[2] = p[0][2]; out[3] = 0;
-      } else {
-        out[0] = (uint8_t)((rsum + asum / 2) / asum);
-        out[1] = (uint8_t)((gsum + asum / 2) / asum);
-        out[2] = (uint8_t)((bsum + asum / 2) / asum);
-        out[3] = (uint8_t)((asum + 2) / 4);
-      }
-    }
-  }
-  return PIX_OK;
-}
-
-int pix_count_colors(const uint8_t *rgba, int width, int height) {
-  if (!rgba || width <= 0 || height <= 0) return 0;
-  uint8_t *seen = calloc(1u << 21, 1);  // one bit per RGB value
-  if (!seen) return -1;
-  int count = 0;
-  const size_t n = (size_t)width * height;
-  for (size_t i = 0; i < n; i++) {
-    if (rgba[i * 4 + 3] == 0) continue;
-    const uint32_t key = ((uint32_t)rgba[i * 4] << 16) | ((uint32_t)rgba[i * 4 + 1] << 8) | rgba[i * 4 + 2];
-    const uint8_t bit = (uint8_t)(1u << (key & 7));
-    if (!(seen[key >> 3] & bit)) { seen[key >> 3] |= bit; count++; }
-  }
-  free(seen);
-  return count;
-}
-
 // ------------------------------------------------------------------ entry point
 
 int pix_palette_reduce(const uint8_t *rgba, int width, int height, const pix_palette_options *options,
                        uint8_t *out_rgba) {
-  return pix_palette_reduce_with_source(rgba, width, height, rgba, width, height, options, out_rgba);
-}
-
-// The palette is chosen from `palette_rgba` and `rgba` is dithered onto it. They are the same image
-// for plain reduction; for anti-alias the palette comes from the sharp target-size image while the
-// 2x image is dithered, so upscaling ramps cannot pull palette entries (e.g. fully transparent) off.
-int pix_palette_reduce_with_source(const uint8_t *palette_rgba, int palette_width, int palette_height,
-                                   const uint8_t *rgba, int width, int height,
-                                   const pix_palette_options *options, uint8_t *out_rgba) {
-  if (!rgba || !palette_rgba || !out_rgba || !options || width <= 0 || height <= 0 ||
-      palette_width <= 0 || palette_height <= 0) return PIX_ERR_ARGS;
+  if (!rgba || !out_rgba || !options || width <= 0 || height <= 0) return PIX_ERR_ARGS;
   pix_palette_options o = *options;
   o.colors = clamp_int(o.colors, 2, 256);
   o.amount = clamp_f(o.amount, 0.0f, 1.0f);
@@ -521,22 +461,15 @@ int pix_palette_reduce_with_source(const uint8_t *palette_rgba, int palette_widt
   const size_t count = (size_t)width * height;
   int rc = PIX_ERR_CODEC;
   liq_attr *attr = liq_attr_create();
-  liq_image *image = NULL, *palette_image = NULL;
+  liq_image *image = NULL;
   liq_result *result = NULL;
   pal_t pal = {0};
   if (!attr) return PIX_ERR_MEMORY;
 
   if (liq_set_max_colors(attr, o.colors) != LIQ_OK) goto done;
-  palette_image = liq_image_create_rgba(attr, palette_rgba, palette_width, palette_height, 0);
-  if (!palette_image) goto done;
-  if (liq_image_quantize(palette_image, attr, &result) != LIQ_OK) goto done;
-  if (palette_rgba == rgba && palette_width == width && palette_height == height) {
-    image = palette_image;
-    palette_image = NULL;
-  } else {
-    image = liq_image_create_rgba(attr, rgba, width, height, 0);
-    if (!image) goto done;
-  }
+  image = liq_image_create_rgba(attr, rgba, width, height, 0);
+  if (!image) goto done;
+  if (liq_image_quantize(image, attr, &result) != LIQ_OK) goto done;
 
   if (o.mode == PIX_DITHER_NONE || o.mode == PIX_DITHER_FLOYD_STEINBERG) {
     liq_set_dithering_level(result, o.mode == PIX_DITHER_NONE ? 0.0f : o.amount);
@@ -582,7 +515,6 @@ done:
   pal_free(&pal);
   if (result) liq_result_destroy(result);
   if (image) liq_image_destroy(image);
-  if (palette_image) liq_image_destroy(palette_image);
   liq_attr_destroy(attr);
   return rc;
 }

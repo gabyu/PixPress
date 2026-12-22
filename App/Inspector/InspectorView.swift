@@ -15,7 +15,7 @@ struct InspectorView: View {
                     ResizePanel(model: model)
                 }
                 InspectorSection(title: "Reduce palette", isEnabled: $model.settings.palette.enabled) {
-                    PalettePanel(options: $model.settings.palette.options, result: model.result, isEncoding: model.isEncoding)
+                    PalettePanel(options: $model.settings.palette.options)
                 }
                 InspectorSection(title: "\(model.codec.displayName) options") {
                     codecPanel
@@ -219,8 +219,6 @@ private struct TargetSizePanel: View {
 /// Reduce palette: colour count, dither mode (grouped) and the controls that mode needs.
 struct PalettePanel: View {
     @Binding var options: PaletteOptions
-    let result: EncodeResult?
-    let isEncoding: Bool
 
     var body: some View {
         CountRow(title: "Colors", value: $options.colors, range: 2...256)
@@ -265,40 +263,6 @@ struct PalettePanel: View {
             note("Dithers each channel on an even grid: \(levels) levels, up to \(levels * levels * levels) colors. "
                  + "Slow on large images.")
         }
-
-        antiAliasControls
-        resultRow
-    }
-
-    @ViewBuilder private var antiAliasControls: some View {
-        ToggleRow(title: "Anti-alias", isOn: $options.antiAlias,
-                  help: "Dithers at twice the size, then scales down to the target size.")
-        if options.antiAlias {
-            note("Dithers at 2× size, then scales down: smoother, but full color (not indexed), so the file can be "
-                 + "larger, and about 4× the work.")
-        }
-    }
-
-    /// Colors in the image and the encoded file size: shown only with Anti-alias on, since that is when
-    /// the palette stops being a fixed set and the numbers are worth watching. Updates live.
-    @ViewBuilder private var resultRow: some View {
-        if let lines = PaletteResultLines.lines(antiAlias: options.antiAlias, result: result) {
-            VStack(spacing: 4) {
-                resultLine("Result colors", lines.colors)
-                resultLine("File size", lines.fileSize)
-            }
-            .opacity(isEncoding ? 0.5 : 1)
-            .padding(.top, 2)
-        }
-    }
-
-    private func resultLine(_ title: String, _ value: String) -> some View {
-        HStack {
-            Text(title).foregroundStyle(Theme.textSecondary)
-            Spacer()
-            Text(value).monospacedDigit().foregroundStyle(Theme.textPrimary)
-        }
-        .font(.system(size: 11.5))
     }
 
     private func note(_ text: String) -> some View {
@@ -306,21 +270,5 @@ struct PalettePanel: View {
             .font(.system(size: 11))
             .foregroundStyle(Theme.textSecondary)
             .fixedSize(horizontal: false, vertical: true)
-    }
-}
-
-/// What the "Result colors" and "File size" lines under Reduce palette show, and when.
-enum PaletteResultLines {
-    struct Lines: Equatable {
-        var colors: String
-        var fileSize: String
-    }
-
-    /// nil hides the lines: Anti-alias is off, or nothing has been encoded yet.
-    /// A result made before Anti-alias was switched on is stale, so it shows "…" until the new one lands.
-    static func lines(antiAlias: Bool, result: EncodeResult?) -> Lines? {
-        guard antiAlias, let result else { return nil }
-        guard result.settings.palette.options.antiAlias else { return Lines(colors: "…", fileSize: "…") }
-        return Lines(colors: result.colorCount.map { $0.formatted() } ?? "—", fileSize: Format.bytes(result.data.count))
     }
 }
