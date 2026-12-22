@@ -71,7 +71,7 @@ struct PresetManagerView: View {
     }
 
     @ViewBuilder private func contextMenu(for preset: Preset) -> some View {
-        Button("Apply in Editor") { model.apply(preset) }
+        Button("Apply in Editor") { model.inspected.apply(preset) }
         Button("Duplicate") { if let copy = store.library.duplicate(preset.id) { selection = [copy.id] } }
         Button("Export…") { store.exportPresets([preset.id]) }
         Divider()
@@ -119,10 +119,11 @@ private struct PresetDetail: View {
             }
             Section {
                 HStack {
-                    Button("Apply in Editor") { model.apply(preset) }
+                    Button("Apply in Editor") { model.inspected.apply(preset) }
                     Button("Replace with Editor Settings") {
-                        store.library.update(preset.id, settings: model.settings, targetSizeKB: model.activeTargetSizeKB)
-                        if let saved = store.library[preset.id] { model.markSaved(as: saved) }
+                        store.library.update(preset.id, settings: model.inspected.settings,
+                                             targetSizeKB: model.inspected.activeTargetSizeKB)
+                        if let saved = store.library[preset.id] { model.inspected.markSaved(as: saved) }
                     }
                     .help("Overwrite this preset with what the editor currently uses")
                 }

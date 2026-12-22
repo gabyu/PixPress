@@ -56,6 +56,9 @@ Or open `PixPress.xcodeproj` in Xcode after `xcodegen generate` and press Run.
 - Target size (off by default): turn it on, then drag the "Fit under" bar (left = current size, right = smaller) and release; PixPress finds the highest quality under it. You can also type a size in KB and press Return.
 - Export with the button at the bottom right or ⌘S: saved to the output folder with your file-name template (Settings, ⌘,).
   ⇧⌘S asks where to save. The Codec Check window is in the Help menu.
+- Compare two versions (⌘D, or the switch at the top of the inspector): the left side gets its own format and
+  settings instead of showing the original. Click a side's label, or Left / Right, to choose which one the
+  inspector and Export work on. Zoom and pan stay shared.
 - Reduce palette: pick the number of colors and, if you want, a dithering mode (none by default). Floyd–Steinberg, Stucki and
   Atkinson diffuse the error; Bayer 2×2/4×4/8×8 and random noise use thresholds; Halftone makes
   clustered dots (dot size 3 px and up, any angle); Lattice-Boltzmann is a slow, edge-keeping method

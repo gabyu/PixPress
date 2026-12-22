@@ -35,6 +35,71 @@ final class EditorModel {
     private(set) var referenceBytes: Int?
     var errorMessage: String?
 
+    // MARK: Comparing two versions
+
+    /// The left side when two encodes are compared: its own settings, result and target, fed the same image.
+    /// nil = the left side shows the original. Zoom, pan and divider always live on the main model.
+    private(set) var compare: EditorModel?
+    var editingLeft = false
+    /// The side the inspector, the status bar and Export work on.
+    var inspected: EditorModel { editingLeft ? compare ?? self : self }
+
+    /// On: the left side starts as a copy of the current version, so the right can be changed against it.
+    func setComparing(_ on: Bool) {
+        guard on != (compare != nil) else { return }
+        editingLeft = false
+        guard on else {
+            compare?.dropImage()
+            compare = nil
+            return
+        }
+        let left = EditorModel()
+        left.outputSettings = { [weak self] in self?.outputSettings() ?? OutputSettings() }
+        left.copySetup(from: self)
+        left.source = source
+        if isEncoding || result == nil {
+            left.scheduleEncode(delay: .zero)
+        } else {
+            left.result = result
+            left.referenceBytes = referenceBytes
+        }
+        compare = left
+    }
+
+    /// Gives the side being edited's settings to the other side.
+    func copyToOtherSide() {
+        guard let compare else { return }
+        if editingLeft { copySetup(from: compare) } else { compare.copySetup(from: self) }
+    }
+
+    private func copySetup(from other: EditorModel) {
+        settings = other.settings
+        targetSizeKB = other.targetSizeKB
+        targetSizeEnabled = other.targetSizeEnabled
+        activePreset = other.activePreset
+    }
+
+    /// Forget the image and stop any work on it; settings stay.
+    private func dropImage() {
+        encodeTask?.cancel()
+        fitTask?.cancel()
+        isFittingSize = false
+        isEncoding = false
+        source = nil
+        result = nil
+        referenceBytes = nil
+        targetMessage = nil
+    }
+
+    private func adopt(_ image: SourceImage) {
+        source = image
+        applyingFit = true
+        settings.resize.width = image.width
+        settings.resize.height = image.height
+        applyingFit = false
+        scheduleEncode(delay: .zero)
+    }
+
     // MARK: Target size
 
     var targetSizeKB: Double = 200
@@ -100,11 +165,9 @@ final class EditorModel {
             fitTask?.cancel()
             isFittingSize = false
             if let info = file.info, let display = file.display {
-                source = nil
+                compare?.dropImage()
+                dropImage()
                 incoming = (display, info)
-                result = nil
-                referenceBytes = nil
-                targetMessage = nil
                 activePreset = activePreset  // keep the active preset across images
                 fitRequest += 1
                 isEncoding = true
@@ -118,13 +181,9 @@ final class EditorModel {
             switch loaded {
             case .success(let image):
                 incoming = nil
-                source = image
-                applyingFit = true
-                settings.resize.width = image.width
-                settings.resize.height = image.height
-                applyingFit = false
                 if file.cgImage == nil { fitRequest += 1 }
-                scheduleEncode(delay: .zero)
+                adopt(image)
+                compare?.adopt(image)
             case .failure(let error):
                 incoming = nil
                 isEncoding = false

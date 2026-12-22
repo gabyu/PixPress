@@ -35,13 +35,15 @@ struct EditorView: View {
                     return true
                 } isTargeted: { dropTargeted = $0 }
 
-                StatusBar(model: model)
+                StatusBar(info: model.originalInfo, model: model.inspected)
             }
             Rectangle().fill(Color.black.opacity(0.6)).frame(width: 1)
             VStack(spacing: 0) {
-                InspectorView(model: model, presets: presets)
-                ExportButton(action: model.export)
-                    .disabled(model.result == nil)
+                CompareBar(model: model)
+                InspectorView(model: model.inspected, presets: presets)
+                    .id(ObjectIdentifier(model.inspected))  // no half-typed value carries over to the other side
+                ExportButton(title: exportTitle, action: model.inspected.export)
+                    .disabled(model.inspected.result == nil)
             }
             .frame(width: 300)
         }
@@ -56,6 +58,11 @@ struct EditorView: View {
         } message: {
             Text(model.errorMessage ?? "")
         }
+    }
+
+    private var exportTitle: String {
+        guard model.compare != nil else { return "Export" }
+        return "Export \(model.editingLeft ? "left" : "right") · \(model.inspected.codec.displayName)"
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
@@ -98,11 +105,12 @@ private struct EmptyState: View {
 
 /// The app's main action: fills the bottom of the inspector column, as tall as a collapsed section row.
 struct ExportButton: View {
+    var title = "Export"
     let action: () -> Void
     @FocusState private var focused: Bool
 
     var body: some View {
-        Button(action: action) { Label("Export", systemImage: "square.and.arrow.down") }
+        Button(action: action) { Label(title, systemImage: "square.and.arrow.down") }
             .buttonStyle(ExportButtonStyle(focused: focused))
             .focused($focused)
             .focusEffectDisabled()  // drawn inside by the style; the system ring would be cut by the window edge
@@ -138,11 +146,12 @@ private struct ExportButtonStyle: ButtonStyle {
 }
 
 private struct StatusBar: View {
+    let info: OriginalInfo?
     @Bindable var model: EditorModel
 
     var body: some View {
         HStack(spacing: 10) {
-            if let info = model.originalInfo {
+            if let info {
                 Text("\(info.formatName) · \(info.width)×\(info.height) · \(Format.bytes(info.fileSize))")
                     .foregroundStyle(Theme.textSecondary)
                 Spacer()

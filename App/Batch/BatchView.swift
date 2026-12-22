@@ -108,7 +108,7 @@ struct BatchView: View {
     private var controls: some View {
         HStack(spacing: 12) {
             Picker("Settings", selection: $settings.batchPresetID) {
-                Text("Editor: \(editor.settings.summary)").tag(UUID?.none)
+                Text("Editor: \(editor.inspected.settings.summary)").tag(UUID?.none)
                 Divider()
                 ForEach(store.library.presets) { Text($0.name).tag(UUID?.some($0.id)) }
             }
@@ -181,6 +181,7 @@ struct BatchView: View {
             batch.start(settings: preset.settings, presetName: preset.name, targetKB: preset.targetSizeKB,
                         output: settings.output, concurrency: settings.batchConcurrency)
         } else {
+            let editor = editor.inspected  // the side being edited when two versions are compared
             var s = editor.settings
             // Exact sizes come from the editor's image; for other images keep proportions instead.
             if s.resize.enabled, s.resize.mode == .exact {

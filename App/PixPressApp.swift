@@ -109,16 +109,22 @@ private struct AppCommands: Commands {
                 .keyboardShortcut("o", modifiers: [.command, .shift])
         }
         CommandGroup(replacing: .saveItem) {
-            Button("Export") { editor.export() }
+            Button("Export") { editor.inspected.export() }
                 .keyboardShortcut("s")
-                .disabled(editor.result == nil || mode != .editor)
-            Button("Export As…") { editor.showExportPanel() }
+                .disabled(editor.inspected.result == nil || mode != .editor)
+            Button("Export As…") { editor.inspected.showExportPanel() }
                 .keyboardShortcut("s", modifiers: [.command, .shift])
-                .disabled(editor.result == nil || mode != .editor)
+                .disabled(editor.inspected.result == nil || mode != .editor)
         }
         CommandGroup(after: .toolbar) {
             Button("Editor") { mode = .editor }.keyboardShortcut("1", modifiers: [.command, .option])
             Button("Batch") { mode = .batch }.keyboardShortcut("2", modifiers: [.command, .option])
+            Divider()
+            Button(editor.compare == nil ? "Compare Two Versions" : "Stop Comparing") {
+                editor.setComparing(editor.compare == nil)
+            }
+            .keyboardShortcut("d")
+            .disabled(mode != .editor)
             Divider()
             Button("Zoom In") { editor.stepZoom(1) }.keyboardShortcut("+")
             Button("Zoom Out") { editor.stepZoom(-1) }.keyboardShortcut("-")

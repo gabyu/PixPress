@@ -2,8 +2,8 @@ import AppKit
 import PixCodecs
 import SwiftUI
 
-/// Side-by-side split view: original on the left, encoded result on the right,
-/// one shared zoom and pan, and a draggable divider.
+/// Side-by-side split view: the original (or a second version, when comparing two) on the left,
+/// the encoded result on the right, one shared zoom and pan, and a draggable divider.
 struct CompareCanvas: View {
     @Bindable var model: EditorModel
     let image: DisplayImage
@@ -35,27 +35,13 @@ struct CompareCanvas: View {
                         .position(x: visible.midX, y: visible.midY)
                 }
 
-                imageLayer(image.cgImage, shown: shown, center: center, canvas: size)
-                    .mask(alignment: .leading) { Rectangle().frame(width: splitX) }
-
-                if let preview = model.result?.preview {
-                    imageLayer(preview, shown: shown, center: center, canvas: size)
-                        .mask(alignment: .trailing) { Rectangle().frame(width: max(0, size.width - splitX)) }
+                if let left = model.compare {
+                    encodedSide(left, from: 0, to: splitX, shown: shown, center: center, canvas: size)
                 } else {
-                    // The original is already there: the right side waits for the optimized image.
-                    ZStack {
-                        imageLayer(image.cgImage, shown: shown, center: center, canvas: size)
-                        Color.black.opacity(0.55)
-                            .frame(width: shown.width, height: shown.height)
-                            .position(center)
-                    }
-                    .mask(alignment: .trailing) { Rectangle().frame(width: max(0, size.width - splitX)) }
-                    OptimizingBadge()
-                        .position(x: splitX + max(0, size.width - splitX) / 2, y: size.height / 2)
-                        .allowsHitTesting(false)
+                    imageLayer(image.cgImage, shown: shown, center: center, canvas: size)
+                        .mask(alignment: .leading) { Rectangle().frame(width: splitX) }
                 }
-
-                sideLabels(width: size.width)
+                encodedSide(model, from: splitX, to: size.width, shown: shown, center: center, canvas: size)
 
                 SplitHandle()
                     .frame(width: CanvasPointer.handleWidth, height: size.height)
@@ -68,6 +54,8 @@ struct CompareCanvas: View {
                             }
                             .onEnded { _ in movingSplit = false }
                     )
+
+                sideLabels(width: size.width)
             }
             .frame(width: size.width, height: size.height)
             .clipped()
@@ -95,6 +83,28 @@ struct CompareCanvas: View {
         .onDisappear(perform: removeScrollMonitor)
     }
 
+    /// One version's preview between two x positions, or the dimmed original while its first encode runs.
+    @ViewBuilder
+    private func encodedSide(_ side: EditorModel, from x0: CGFloat, to x1: CGFloat,
+                             shown: CGSize, center: CGPoint, canvas: CGSize) -> some View {
+        let width = max(0, x1 - x0)
+        if let preview = side.result?.preview {
+            imageLayer(preview, shown: shown, center: center, canvas: canvas)
+                .mask(alignment: .leading) { Rectangle().frame(width: width).offset(x: x0) }
+        } else {
+            ZStack {
+                imageLayer(image.cgImage, shown: shown, center: center, canvas: canvas)
+                Color.black.opacity(0.55)
+                    .frame(width: shown.width, height: shown.height)
+                    .position(center)
+            }
+            .mask(alignment: .leading) { Rectangle().frame(width: width).offset(x: x0) }
+            OptimizingBadge()
+                .position(x: x0 + width / 2, y: canvas.height / 2)
+                .allowsHitTesting(false)
+        }
+    }
+
     private func imageLayer(_ image: CGImage, shown: CGSize, center: CGPoint, canvas: CGSize) -> some View {
         ZStack {
             Image(decorative: image, scale: 1)
@@ -108,13 +118,28 @@ struct CompareCanvas: View {
 
     private func sideLabels(width: CGFloat) -> some View {
         HStack {
-            Pill(text: "Original")
-            Spacer()
-            Pill(text: model.codec.displayName, accent: true)
+            if let left = model.compare {
+                sideButton(left, isLeft: true)
+                Spacer()
+                sideButton(model, isLeft: false)
+            } else {
+                Pill(text: "Original")
+                Spacer()
+                Pill(text: model.codec.displayName, accent: true)
+            }
         }
         .padding(12)
         .frame(width: width)
-        .allowsHitTesting(false)
+        .allowsHitTesting(model.compare != nil)
+    }
+
+    /// While comparing, each label shows its size and picks the side to edit.
+    private func sideButton(_ side: EditorModel, isLeft: Bool) -> some View {
+        Button { model.editingLeft = isLeft } label: {
+            Pill(text: CompareBar.summary(side, original: model.originalInfo), accent: model.editingLeft == isLeft)
+        }
+        .buttonStyle(.plain)
+        .help("Edit the \(isLeft ? "left" : "right") version")
     }
 
     private var panGesture: some Gesture {

@@ -50,6 +50,8 @@ Runs locally as a Mac app; no server.
   (no random seeds that change between runs), which the live preview needs.
 - Dithering is off by default. `PaletteStep` decoding maps the old untouched default (step off, Floyd–Steinberg 1.0)
   to none. Anti-alias (2x supersampling) was removed on request; its key in old presets is ignored.
+- Comparing two versions: `EditorModel.compare` is a second EditorModel for the left side (settings, result, target);
+  zoom, pan and divider stay on the main one. UI that edits or exports uses `model.inspected`.
 - Toolbar controls (`App/Components/ToolbarControls.swift`) are custom: the stock segmented picker's focus ring
   spills out of the pill and fixed frames left gaps. They draw their own ring inside. Zoom shows whole percents.
 - Canvas pointer: decided once in `CanvasPointer` (hand, closed hand, ←|→ near the divider). Do not put `.onHover`
