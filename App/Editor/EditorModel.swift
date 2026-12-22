@@ -308,7 +308,7 @@ final class EditorModel {
     /// Without an anchor, zooms around the canvas centre.
     func zoom(by factor: CGFloat, anchor: CGPoint? = nil) {
         let old = zoom
-        let new = min(max(old * factor, 0.05), 32)
+        let new = min(max(old * factor, 0.01), 32)
         guard new != old else { return }
         let half = CGPoint(x: canvasSize.width / 2, y: canvasSize.height / 2)
         let a = anchor ?? half
@@ -321,7 +321,31 @@ final class EditorModel {
     /// Device pixels per point (2 on Retina). 1:1 shows one image pixel per screen pixel.
     var pixelScale: CGFloat { NSScreen.main?.backingScaleFactor ?? 2 }
     /// Zoom as a percentage of screen pixels, so 100% is true 1:1.
-    var displayPercent: Int { Int((zoom * pixelScale * 100).rounded()) }
+    var displayPercent: Double { Double(zoom * pixelScale * 100) }
+
+    /// "33.3%", "100%", "12.5%": whole numbers without a decimal.
+    var displayPercentText: String {
+        let p = (displayPercent * 10).rounded() / 10
+        return (p == p.rounded() ? String(Int(p)) : String(format: "%.1f", p)) + "%"
+    }
+
+    /// Fixed zoom levels for the − and + buttons, as percentages of screen pixels.
+    static let zoomStops: [Double] = [5, 10, 12.5, 15, 20, 25, 30, 33.3, 40, 50, 60, 66.6, 70, 75, 80, 90, 100,
+                                      125, 150, 200, 300, 400, 600, 800, 1200, 1600, 2400, 3200]
+
+    /// Jump to the next stop above (+1) or below (-1) the current zoom.
+    func stepZoom(_ direction: Int) {
+        let p = displayPercent
+        let next: Double?
+        if direction > 0 {
+            next = Self.zoomStops.first { $0 > p + 0.05 }
+        } else {
+            next = Self.zoomStops.last { $0 < p - 0.05 }
+        }
+        guard let next else { return }
+        let target = CGFloat(next / 100) / pixelScale
+        zoom(by: target / zoom, anchor: pointerLocation)
+    }
 
     func zoomToActualSize() {
         zoom(by: (1 / pixelScale) / zoom, anchor: pointerLocation)

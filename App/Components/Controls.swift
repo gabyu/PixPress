@@ -1,49 +1,46 @@
 import SwiftUI
 
-/// Collapsible inspector panel with an optional on/off switch in its header.
+/// Inspector section. Optional steps (Resize, Reduce palette) have one switch in the header:
+/// off = collapsed, on = options shown. Other sections are always open. No chevrons.
 struct InspectorSection<Content: View>: View {
     let title: String
     var isEnabled: Binding<Bool>?
-    @State private var expanded = true
     @ViewBuilder var content: Content
+
+    private var isOn: Bool { isEnabled?.wrappedValue ?? true }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
-                Button {
-                    withAnimation(.easeOut(duration: 0.15)) { expanded.toggle() }
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 9, weight: .bold))
-                            .rotationEffect(.degrees(expanded ? 90 : 0))
-                            .foregroundStyle(Theme.textSecondary)
-                        Text(title.uppercased())
-                            .font(.system(size: 10.5, weight: .semibold))
-                            .tracking(0.7)
-                            .foregroundStyle(Theme.textPrimary)
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
+                Text(title)
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(isOn ? Theme.textPrimary : Theme.textSecondary)
                 Spacer()
                 if let isEnabled {
                     Toggle("", isOn: isEnabled)
                         .toggleStyle(.switch)
-                        .controlSize(.mini)
+                        .controlSize(.small)
                         .labelsHidden()
                         .tint(Theme.accent)
                 }
             }
+            .frame(height: 24)
             .padding(.horizontal, 14)
-            .padding(.vertical, 10)
+            .padding(.top, 8)
+            .padding(.bottom, isOn ? 6 : 8)
+            .contentShape(Rectangle())
+            .onTapGesture {
+                if let isEnabled { withAnimation(.easeOut(duration: 0.15)) { isEnabled.wrappedValue.toggle() } }
+            }
 
-            if expanded && (isEnabled?.wrappedValue ?? true) {
+            if isOn {
                 VStack(alignment: .leading, spacing: 12) { content }
                     .padding(.horizontal, 14)
                     .padding(.bottom, 14)
+                    .transition(.opacity)
             }
         }
+        .animation(.easeOut(duration: 0.15), value: isOn)
         .background(Theme.panel)
         .overlay(alignment: .bottom) { Rectangle().fill(Theme.hairline).frame(height: 1) }
     }

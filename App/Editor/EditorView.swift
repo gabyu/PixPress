@@ -62,18 +62,18 @@ struct EditorView: View {
             .help("Open an image (⌘O)")
         }
         ToolbarItemGroup(placement: .primaryAction) {
-            Text("\(model.displayPercent)%")
+            Text(model.displayPercentText)
                 .font(.system(size: 12))
                 .monospacedDigit()
                 .foregroundStyle(Theme.textSecondary)
-                .frame(minWidth: 40, alignment: .trailing)
+                .frame(minWidth: 52, alignment: .trailing)
             ControlGroup {
-                Button { model.zoom(by: 1 / 1.25) } label: { Label("Zoom out", systemImage: "minus.magnifyingglass") }
+                Button { model.stepZoom(-1) } label: { Label("Zoom out", systemImage: "minus.magnifyingglass") }
                 Button { model.zoomToFit() } label: { Text("Fit") }
                     .help("Fit to window (⌘0)")
                 Button { model.zoomToActualSize() } label: { Text("1:1") }
                     .help("Actual size: one image pixel per screen pixel (⌘1)")
-                Button { model.zoom(by: 1.25) } label: { Label("Zoom in", systemImage: "plus.magnifyingglass") }
+                Button { model.stepZoom(1) } label: { Label("Zoom in", systemImage: "plus.magnifyingglass") }
             }
             .disabled(model.displayImage == nil)
             Button(action: model.export) {

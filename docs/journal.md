@@ -34,3 +34,10 @@
 - Target size is a "Fit under" bar: left = size of the current encode, right = smaller; release to fit.
 - 1:1 zoom button; percentages are now relative to screen pixels (Retina-aware), so 100% is true 1:1.
 - Not checked on screen this round: Gabriel's own copy of the app was running.
+
+## 2026-12-22: UI/UX pass 2
+- Inspector sections: one control per section. Optional steps (Resize, Reduce palette) have a single
+  switch (off = collapsed); the other sections are always open. Chevrons removed. Titles in sentence case.
+- Zoom −/+ and ⌘+/⌘- step through fixed levels (5…3200%).
+- `SnapshotTests` renders views through a never-shown NSWindow (ImageRenderer draws AppKit controls and
+  ScrollViews blank) and writes a PNG to the temp dir: a way to review layout without driving the live app.

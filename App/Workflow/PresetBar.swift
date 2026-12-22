@@ -10,10 +10,9 @@ struct PresetBar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("PRESET")
-                .font(.system(size: 10.5, weight: .semibold))
-                .tracking(0.7)
-                .foregroundStyle(Theme.textSecondary)
+            Text("Preset")
+                .font(.system(size: 12.5, weight: .semibold))
+                .foregroundStyle(Theme.textPrimary)
             HStack(spacing: 6) {
                 Menu {
                     Button("No preset") { model.clearActivePreset() }

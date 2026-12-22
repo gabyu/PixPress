@@ -35,10 +35,9 @@ struct InspectorView: View {
         VStack(alignment: .leading, spacing: 8) {
             PresetBar(model: model, store: presets)
                 .padding(.bottom, 6)
-            Text("COMPRESS")
-                .font(.system(size: 10.5, weight: .semibold))
-                .tracking(0.7)
-                .foregroundStyle(Theme.textSecondary)
+            Text("Format")
+                .font(.system(size: 12.5, weight: .semibold))
+                .foregroundStyle(Theme.textPrimary)
             Picker("", selection: $model.codec) {
                 ForEach(ImageCodec.allCases) { codec in
                     Text(codec.displayName).tag(codec)
