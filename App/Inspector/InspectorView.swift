@@ -15,7 +15,7 @@ struct InspectorView: View {
                     ResizePanel(model: model)
                 }
                 InspectorSection(title: "Reduce palette", isEnabled: $model.settings.palette.enabled) {
-                    PalettePanel(options: $model.settings.palette.options)
+                    PalettePanel(options: $model.settings.palette.options, result: model.result, isEncoding: model.isEncoding)
                 }
                 InspectorSection(title: "\(model.codec.displayName) options") {
                     codecPanel
@@ -217,6 +217,8 @@ private struct TargetSizePanel: View {
 /// Reduce palette: colour count, dither mode (grouped) and the controls that mode needs.
 private struct PalettePanel: View {
     @Binding var options: PaletteOptions
+    let result: EncodeResult?
+    let isEncoding: Bool
 
     var body: some View {
         SliderRow(title: "Colors", value: $options.colors.double, range: 2...256)
@@ -261,6 +263,41 @@ private struct PalettePanel: View {
             note("Dithers each channel on an even grid: \(levels) levels, up to \(levels * levels * levels) colors. "
                  + "Slow on large images.")
         }
+
+        antiAliasControls
+        resultRow
+    }
+
+    @ViewBuilder private var antiAliasControls: some View {
+        ToggleRow(title: "Anti-alias", isOn: $options.antiAlias,
+                  help: "Smooths the dithered result into full color. The picture is no longer indexed, so the file can be larger.")
+        if options.antiAlias {
+            SliderRow(title: "Smoothing", value: $options.smoothing.double,
+                      range: Double(PaletteOptions.smoothingRange.lowerBound)...Double(PaletteOptions.smoothingRange.upperBound),
+                      step: 0.1, format: { String(format: "%.1f px", $0) })
+            note("Full color, not indexed: the file can be larger.")
+        }
+    }
+
+    /// What the settings above produced: colors in the image and the encoded file size.
+    @ViewBuilder private var resultRow: some View {
+        if let result {
+            VStack(spacing: 4) {
+                resultLine("Result colors", result.colorCount.map { $0.formatted() } ?? "—")
+                resultLine("File size", Format.bytes(result.data.count))
+            }
+            .opacity(isEncoding ? 0.5 : 1)
+            .padding(.top, 2)
+        }
+    }
+
+    private func resultLine(_ title: String, _ value: String) -> some View {
+        HStack {
+            Text(title).foregroundStyle(Theme.textSecondary)
+            Spacer()
+            Text(value).monospacedDigit().foregroundStyle(Theme.textPrimary)
+        }
+        .font(.system(size: 11.5))
     }
 
     private func note(_ text: String) -> some View {

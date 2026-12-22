@@ -12,6 +12,8 @@ struct EncodeResult: @unchecked Sendable {
     let duration: Duration
     let settings: ProcessSettings
     let fitsTarget: Bool
+    /// Colours in the encoded pixels when Reduce palette is on.
+    let colorCount: Int?
 }
 
 /// The editor's side of `Pipeline`: timing and a preview image decoded from the real output.
@@ -28,7 +30,8 @@ enum Processing {
         let duration = clock.now - start
         let preview = try previewImage(output.data, codec: output.settings.encoder.codec)
         return EncodeResult(data: output.data, preview: preview, width: output.width, height: output.height,
-                            duration: duration, settings: output.settings, fitsTarget: output.fitsTarget)
+                            duration: duration, settings: output.settings, fitsTarget: output.fitsTarget,
+                            colorCount: output.colorCount)
     }
 
     /// Decode the encoded bytes for display, so the preview shows real codec artifacts.

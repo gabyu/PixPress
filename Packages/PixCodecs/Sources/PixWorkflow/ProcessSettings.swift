@@ -75,7 +75,9 @@ public struct ProcessSettings: Equatable, Codable, Sendable {
             case .fitWithin: parts.append("fit \(resize.width)×\(resize.height)")
             }
         }
-        if palette.enabled { parts.append("\(palette.options.colors) colors") }
+        if palette.enabled {
+            parts.append("\(palette.options.colors) colors" + (palette.options.antiAlias ? ", anti-aliased" : ""))
+        }
         return parts.joined(separator: " · ")
     }
 }
@@ -89,6 +91,9 @@ public enum Pipeline {
         public let settings: ProcessSettings
         /// False when a size target was asked and even the lowest quality is larger.
         public let fitsTarget: Bool
+        /// Distinct colours in the pixels that were encoded, when Reduce palette is on (nil when off).
+        /// With anti-alias this is the smoothed, full-colour count.
+        public let colorCount: Int?
     }
 
     public static func resize(_ image: RGBAImage, to options: ResizeOptions) throws -> RGBAImage {
@@ -113,9 +118,11 @@ public enum Pipeline {
     }
 
     public static func encode(prepared: RGBAImage, settings: ProcessSettings, targetBytes: Int? = nil) throws -> Output {
+        let colors = settings.palette.enabled ? PixCodecs.countColors(prepared) : nil
         guard let targetBytes, settings.encoder.supportsTargetSize else {
             let data = try PixCodecs.encode(prepared, settings: settings.encoder)
-            return Output(data: data, width: prepared.width, height: prepared.height, settings: settings, fitsTarget: true)
+            return Output(data: data, width: prepared.width, height: prepared.height, settings: settings,
+                          fitsTarget: true, colorCount: colors)
         }
         let outcome = try QualitySearch.best(targetBytes: targetBytes) { q in
             var s = settings
@@ -124,6 +131,6 @@ public enum Pipeline {
             return ((s, data), data.count)
         }
         return Output(data: outcome.output.1, width: prepared.width, height: prepared.height,
-                      settings: outcome.output.0, fitsTarget: outcome.fits)
+                      settings: outcome.output.0, fitsTarget: outcome.fits, colorCount: colors)
     }
 }

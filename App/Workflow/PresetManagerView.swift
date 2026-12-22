@@ -1,3 +1,4 @@
+import PixCodecs
 import PixWorkflow
 import SwiftUI
 
@@ -112,7 +113,7 @@ private struct PresetDetail: View {
                 LabeledContent("Quality", value: preset.settings.encoder.quality.map(String.init) ?? "Lossless")
                 LabeledContent("Resize", value: resizeText)
                 LabeledContent("Reduce palette",
-                               value: preset.settings.palette.enabled ? "\(preset.settings.palette.options.colors) colors" : "Off")
+                               value: paletteText)
                 LabeledContent("Target size", value: preset.targetSizeKB.map { "≤ \(Int($0)) KB" } ?? "None")
                 LabeledContent("Modified", value: preset.modified.formatted(date: .abbreviated, time: .shortened))
             }
@@ -133,6 +134,14 @@ private struct PresetDetail: View {
             if name != preset.name { store.library.rename(preset.id, to: name) }
             if group != preset.group { store.library.setGroup(preset.id, to: group) }
         }
+    }
+
+    private var paletteText: String {
+        let p = preset.settings.palette
+        guard p.enabled else { return "Off" }
+        var text = "\(p.options.colors) colors, \(p.options.mode.displayName)"
+        if p.options.antiAlias { text += ", anti-aliased" }
+        return text
     }
 
     private var resizeText: String {

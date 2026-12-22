@@ -48,6 +48,9 @@ Runs locally as a Mac app; no server.
   Lattice-Boltzmann (Hagenburg et al. 2009) is binary per channel, so it dithers on an even grid of
   floor(cbrt(colors)) levels per channel instead of the libimagequant palette. Output is deterministic
   (no random seeds that change between runs), which the live preview needs.
+- Anti-alias (`PaletteOptions.antiAlias`/`smoothing`) is a separate Gaussian pass in `palette.c` after any mode.
+  It blurs premultiplied by alpha (no colour bleeding from transparent pixels) and makes the output full colour,
+  so `Pipeline.Output.colorCount` (distinct RGB of visible pixels) jumps and indexed PNG sizes grow.
 - `PaletteOptions` decodes old presets that stored `dither` (0-1) as Floyd–Steinberg.
 - Xcode may need `xcodebuild -resolvePackageDependencies` (or a second build) to see new source files in the package.
 - Debug builds only the active arch (the local package only builds that one); Release is universal.

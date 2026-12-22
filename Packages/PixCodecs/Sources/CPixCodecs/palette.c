@@ -28,6 +28,8 @@ void pix_palette_default_options(pix_palette_options *o) {
   o->dot_size = 6;
   o->angle = 45.0f;
   o->iterations = 120;
+  o->anti_alias = 0;
+  o->smooth_radius = 1.0f;
 }
 
 // ------------------------------------------------------------------ palette lookup
@@ -445,6 +447,86 @@ static int lb_reduce(const uint8_t *rgba, int w, int h, const pix_palette_option
   return PIX_OK;
 }
 
+// ------------------------------------------------------------------ anti-alias
+
+// Gaussian smoothing of the dithered result. Colour is blurred premultiplied by alpha, so the
+// colour of transparent pixels never bleeds into visible ones, then converted back. The output is
+// full colour: it no longer has a palette.
+static void smooth_rgba(uint8_t *img, int w, int h, float sigma) {
+  sigma = clamp_f(sigma, 0.3f, 4.0f);
+  const int radius = (int)ceilf(sigma * 3.0f);
+  float kernel[2 * 13 + 1];
+  const int r = radius > 12 ? 12 : radius;
+  float sum = 0;
+  for (int i = -r; i <= r; i++) { kernel[i + r] = expf(-(float)(i * i) / (2.0f * sigma * sigma)); sum += kernel[i + r]; }
+  for (int i = 0; i <= 2 * r; i++) kernel[i] /= sum;
+  const float *kern = kernel;  // blocks cannot capture arrays, only pointers
+
+  const size_t count = (size_t)w * h;
+  float *tmp = malloc(count * 4 * sizeof(float));  // premultiplied RGB (0..255 scale) and alpha
+  if (!tmp) return;
+  const dispatch_queue_t q = dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0);
+  const int bands = h < 64 ? (h > 0 ? h : 1) : 64;
+
+  dispatch_apply((size_t)bands, q, ^(size_t b) {  // horizontal pass
+    const int y0 = (int)((size_t)h * b / bands), y1 = (int)((size_t)h * (b + 1) / bands);
+    for (int y = y0; y < y1; y++) {
+      for (int x = 0; x < w; x++) {
+        float acc[4] = {0, 0, 0, 0};
+        for (int k = -r; k <= r; k++) {
+          int sx = x + k;
+          sx = sx < 0 ? 0 : (sx >= w ? w - 1 : sx);
+          const uint8_t *px = &img[((size_t)y * w + sx) * 4];
+          const float a = px[3] / 255.0f, wt = kern[k + r];
+          acc[0] += wt * px[0] * a; acc[1] += wt * px[1] * a; acc[2] += wt * px[2] * a; acc[3] += wt * px[3];
+        }
+        memcpy(&tmp[((size_t)y * w + x) * 4], acc, sizeof(acc));
+      }
+    }
+  });
+
+  dispatch_apply((size_t)bands, q, ^(size_t b) {  // vertical pass, back to straight alpha
+    const int y0 = (int)((size_t)h * b / bands), y1 = (int)((size_t)h * (b + 1) / bands);
+    for (int y = y0; y < y1; y++) {
+      for (int x = 0; x < w; x++) {
+        float acc[4] = {0, 0, 0, 0};
+        for (int k = -r; k <= r; k++) {
+          int sy = y + k;
+          sy = sy < 0 ? 0 : (sy >= h ? h - 1 : sy);
+          const float *t = &tmp[((size_t)sy * w + x) * 4];
+          const float wt = kern[k + r];
+          acc[0] += wt * t[0]; acc[1] += wt * t[1]; acc[2] += wt * t[2]; acc[3] += wt * t[3];
+        }
+        uint8_t *out = &img[((size_t)y * w + x) * 4];
+        const float a = acc[3] / 255.0f;  // coverage 0..1
+        if (a > 1e-4f) {
+          out[0] = (uint8_t)lroundf(clamp_f(acc[0] / a, 0, 255));
+          out[1] = (uint8_t)lroundf(clamp_f(acc[1] / a, 0, 255));
+          out[2] = (uint8_t)lroundf(clamp_f(acc[2] / a, 0, 255));
+        }
+        out[3] = (uint8_t)lroundf(clamp_f(acc[3], 0, 255));
+      }
+    }
+  });
+  free(tmp);
+}
+
+int pix_count_colors(const uint8_t *rgba, int width, int height) {
+  if (!rgba || width <= 0 || height <= 0) return 0;
+  uint8_t *seen = calloc(1u << 21, 1);  // one bit per RGB value
+  if (!seen) return -1;
+  int count = 0;
+  const size_t n = (size_t)width * height;
+  for (size_t i = 0; i < n; i++) {
+    if (rgba[i * 4 + 3] == 0) continue;
+    const uint32_t key = ((uint32_t)rgba[i * 4] << 16) | ((uint32_t)rgba[i * 4 + 1] << 8) | rgba[i * 4 + 2];
+    const uint8_t bit = (uint8_t)(1u << (key & 7));
+    if (!(seen[key >> 3] & bit)) { seen[key >> 3] |= bit; count++; }
+  }
+  free(seen);
+  return count;
+}
+
 // ------------------------------------------------------------------ entry point
 
 int pix_palette_reduce(const uint8_t *rgba, int width, int height, const pix_palette_options *options,
@@ -456,7 +538,11 @@ int pix_palette_reduce(const uint8_t *rgba, int width, int height, const pix_pal
   o.dot_size = o.dot_size < 3 ? 3 : o.dot_size;
   o.iterations = clamp_int(o.iterations, 1, 1000);
 
-  if (o.mode == PIX_DITHER_LATTICE_BOLTZMANN) return lb_reduce(rgba, width, height, &o, out_rgba);
+  if (o.mode == PIX_DITHER_LATTICE_BOLTZMANN) {
+    const int lb = lb_reduce(rgba, width, height, &o, out_rgba);
+    if (lb == PIX_OK && o.anti_alias) smooth_rgba(out_rgba, width, height, o.smooth_radius);
+    return lb;
+  }
 
   const size_t count = (size_t)width * height;
   int rc = PIX_ERR_CODEC;
@@ -516,5 +602,6 @@ done:
   if (result) liq_result_destroy(result);
   if (image) liq_image_destroy(image);
   liq_attr_destroy(attr);
+  if (rc == PIX_OK && o.anti_alias) smooth_rgba(out_rgba, width, height, o.smooth_radius);
   return rc;
 }

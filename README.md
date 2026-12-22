@@ -61,6 +61,8 @@ Or open `PixPress.xcodeproj` in Xcode after `xcodegen generate` and press Run.
   clustered dots (dot size 3 px and up, any angle); Lattice-Boltzmann is a slow, edge-keeping method
   that dithers each channel on an even grid (colors → levels² per channel: 8, 27, 64, 125, 216).
   Sliders: error strength or spread, dot size and angle, iterations. Everything updates the live preview.
+  **Anti-alias** (every mode) smooths the dithered result into full color: it is no longer indexed, so
+  the file can be larger. The panel shows the resulting color count and file size.
 - Presets: the menu at the top of the inspector applies a preset; the ⋯ button saves the
   current setup as a new preset, updates or reverts the active one, or opens Manage Presets (⇧⌘P).
   A dot means the settings changed since the preset was applied.

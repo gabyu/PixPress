@@ -341,6 +341,138 @@ final class DitherTests: XCTestCase {
         XCTAssertEqual(DitherMode.modes(in: .halftone), [.halftone], "halftone is its own group")
     }
 
+    // MARK: Anti-alias
+
+    func antiAliased(_ o: PaletteOptions, radius: Float = 1.0) -> PaletteOptions {
+        var a = o
+        a.antiAlias = true
+        a.smoothing = radius
+        return a
+    }
+
+    /// Average absolute difference between horizontal neighbours in red, over a band of columns.
+    func roughness(_ image: RGBAImage, columns: Range<Int>) -> Double {
+        var total = 0.0, n = 0.0
+        for y in 0..<image.height {
+            for x in columns.dropLast() {
+                total += abs(Double(image.pixels[(y * image.width + x) * 4]) - Double(image.pixels[(y * image.width + x + 1) * 4]))
+                n += 1
+            }
+        }
+        return total / n
+    }
+
+    func testAntiAliasIsOffByDefaultAndChangesNothingWhenOff() throws {
+        XCTAssertFalse(PaletteOptions().antiAlias)
+        let image = gradientImage()
+        for mode in DitherMode.allCases where mode != .latticeBoltzmann {
+            var explicit = options(mode, colors: 8)
+            explicit.antiAlias = false
+            explicit.smoothing = 3
+            XCTAssertEqual(try PixCodecs.reducePalette(image, options: explicit),
+                           try PixCodecs.reducePalette(image, options: options(mode, colors: 8)), mode.displayName)
+        }
+    }
+
+    func testAntiAliasTurnsIndexedOutputIntoFullColour() throws {
+        let image = gradientImage()
+        for mode in DitherMode.allCases {
+            var o = options(mode, colors: 4)
+            o.iterations = 15
+            let indexed = try PixCodecs.reducePalette(image, options: o)
+            let smooth = try PixCodecs.reducePalette(image, options: antiAliased(o))
+            XCTAssertEqual(smooth.width, image.width)
+            XCTAssertEqual(smooth.height, image.height)
+            let before = PixCodecs.countColors(indexed), after = PixCodecs.countColors(smooth)
+            XCTAssertLessThanOrEqual(before, mode == .latticeBoltzmann ? 8 : 4, mode.displayName)
+            XCTAssertGreaterThan(after, before * 4, "\(mode.displayName): \(before) → \(after) colours")
+        }
+    }
+
+    func testAntiAliasSmoothsTheDitherPatternButKeepsTheTone() throws {
+        let image = bandsImage()
+        let grey = 33..<63
+        for mode in [DitherMode.floydSteinberg, .stucki, .atkinson, .bayer4, .random, .halftone] {
+            let plain = try PixCodecs.reducePalette(image, options: options(mode, colors: 2))
+            let smooth = try PixCodecs.reducePalette(image, options: antiAliased(options(mode, colors: 2), radius: 1.2))
+            XCTAssertLessThan(roughness(smooth, columns: grey), roughness(plain, columns: grey) * 0.6, mode.displayName)
+            XCTAssertEqual(mean(of: smooth, channel: 0, xRange: grey), mean(of: plain, channel: 0, xRange: grey),
+                           accuracy: 4, "\(mode.displayName) tone shifted")
+        }
+    }
+
+    func testLargerRadiusSmoothsMore() throws {
+        let image = bandsImage()
+        let o = options(.bayer4, colors: 2)
+        let small = try PixCodecs.reducePalette(image, options: antiAliased(o, radius: 0.5))
+        let large = try PixCodecs.reducePalette(image, options: antiAliased(o, radius: 3))
+        XCTAssertLessThan(roughness(large, columns: 33..<63), roughness(small, columns: 33..<63))
+    }
+
+    func testSmoothingNeverLeaksColourFromTransparentPixels() throws {
+        // Left half opaque red; right half invisible with black hidden in its RGB.
+        let w = 32, h = 16
+        var px = [UInt8](repeating: 0, count: w * h * 4)
+        for y in 0..<h { for x in 0..<(w / 2) {
+            let i = (y * w + x) * 4
+            px[i] = 255; px[i + 3] = 255
+        } }
+        let image = RGBAImage(width: w, height: h, pixels: px)
+        for mode in DitherMode.allCases {
+            var o = options(mode, colors: 8)
+            o.iterations = 10
+            let out = try PixCodecs.reducePalette(image, options: antiAliased(o, radius: 1.5))
+            for y in 0..<h { for x in 0..<w {
+                let i = (y * w + x) * 4
+                guard out.pixels[i + 3] > 20 else { continue }
+                XCTAssertGreaterThan(out.pixels[i], 235, "\(mode.displayName) darkened the edge at x=\(x)")
+                XCTAssertLessThan(out.pixels[i + 1], 25, mode.displayName)
+                XCTAssertLessThan(out.pixels[i + 2], 25, mode.displayName)
+            } }
+        }
+    }
+
+    func testSmoothingSoftensAlphaEdgesAndKeepsSolidAreasSolid() throws {
+        let w = 40, h = 8
+        var px = [UInt8](repeating: 0, count: w * h * 4)
+        for y in 0..<h { for x in 0..<(w / 2) {
+            let i = (y * w + x) * 4
+            px[i] = 40; px[i + 1] = 90; px[i + 2] = 200; px[i + 3] = 255
+        } }
+        let image = RGBAImage(width: w, height: h, pixels: px)
+        let out = try PixCodecs.reducePalette(image, options: antiAliased(options(.none, colors: 4), radius: 2))
+        let alphaRow = (0..<w).map { out.pixels[(4 * w + $0) * 4 + 3] }
+        XCTAssertEqual(alphaRow[2], 255, "interior stays opaque")
+        XCTAssertEqual(alphaRow[37], 0, "far side stays clear")
+        XCTAssertTrue(alphaRow.contains { $0 > 20 && $0 < 235 }, "the edge gets a soft ramp: \(alphaRow)")
+        // Hue of the soft edge stays the fill colour, not grey or black.
+        for x in 0..<w where alphaRow[x] > 20 && alphaRow[x] < 235 {
+            let i = (4 * w + x) * 4
+            XCTAssertEqual(Int(out.pixels[i + 2]), 200, accuracy: 6)
+        }
+    }
+
+    func testCountColorsIgnoresTransparentPixels() {
+        var px = [UInt8](repeating: 0, count: 8 * 4)
+        let colours: [[UInt8]] = [[10, 20, 30, 255], [10, 20, 30, 255], [200, 0, 0, 255], [0, 200, 0, 128],
+                                  [99, 99, 99, 0], [1, 2, 3, 0], [200, 0, 0, 255], [0, 0, 255, 255]]
+        for (i, c) in colours.enumerated() { px.replaceSubrange(i * 4..<i * 4 + 4, with: c) }
+        XCTAssertEqual(PixCodecs.countColors(RGBAImage(width: 8, height: 1, pixels: px)), 4)
+    }
+
+    func testSmoothingSettingsRoundTripAndOldFilesLoadWithItOff() throws {
+        var o = PaletteOptions()
+        o.antiAlias = true
+        o.smoothing = 2.5
+        let back = try JSONDecoder().decode(PaletteOptions.self, from: JSONEncoder().encode(o))
+        XCTAssertEqual(back, o)
+        for old in [#"{"colors":64,"dither":0.4}"#, #"{"colors":16,"mode":"stucki","amount":0.5}"#] {
+            let decoded = try JSONDecoder().decode(PaletteOptions.self, from: old.data(using: .utf8)!)
+            XCTAssertFalse(decoded.antiAlias, old)
+            XCTAssertEqual(decoded.smoothing, 1.0, accuracy: 1e-6)
+        }
+    }
+
     // MARK: Sample sheet for looking at the results
 
     func testWriteSampleSheet() throws {

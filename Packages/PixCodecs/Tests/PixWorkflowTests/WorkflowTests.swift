@@ -190,3 +190,53 @@ final class DitherPipelineTests: XCTestCase {
         XCTAssertEqual(old.options.colors, 32)
     }
 }
+
+final class AntiAliasPipelineTests: XCTestCase {
+    func image() -> RGBAImage {
+        // Smooth gradient so dithering has something to do.
+        var px = [UInt8](repeating: 255, count: 128 * 96 * 4)
+        for y in 0..<96 { for x in 0..<128 {
+            let i = (y * 128 + x) * 4
+            px[i] = UInt8(x * 2); px[i + 1] = UInt8(y * 2); px[i + 2] = UInt8((x + y))
+        } }
+        return RGBAImage(width: 128, height: 96, pixels: px)
+    }
+
+    func settings(antiAlias: Bool, paletteOn: Bool = true) -> ProcessSettings {
+        var s = ProcessSettings(encoder: .oxipng(.init()))
+        s.palette.enabled = paletteOn
+        s.palette.options.colors = 8
+        s.palette.options.mode = .floydSteinberg
+        s.palette.options.antiAlias = antiAlias
+        return s
+    }
+
+    func testColourCountIsReportedAndGrowsWithAntiAlias() throws {
+        let plain = try Pipeline.run(image(), settings: settings(antiAlias: false))
+        let smooth = try Pipeline.run(image(), settings: settings(antiAlias: true))
+        let none = try Pipeline.run(image(), settings: settings(antiAlias: false, paletteOn: false))
+        XCTAssertNil(none.colorCount, "no palette step, no count")
+        XCTAssertLessThanOrEqual(try XCTUnwrap(plain.colorCount), 8)
+        XCTAssertGreaterThan(try XCTUnwrap(smooth.colorCount), 100, "smoothed output is full colour")
+    }
+
+    func testAntiAliasedFilesAreLargerAsIndexedPNGsAreSmall() throws {
+        let plain = try Pipeline.run(image(), settings: settings(antiAlias: false)).data.count
+        let smooth = try Pipeline.run(image(), settings: settings(antiAlias: true)).data.count
+        XCTAssertGreaterThan(smooth, plain, "full colour costs bytes: \(plain) → \(smooth)")
+    }
+
+    func testAntiAliasSettingSurvivesAPresetRoundTrip() throws {
+        var lib = PresetLibrary()
+        let p = lib.add(name: "Soft dots", settings: settings(antiAlias: true))
+        let back = try PresetLibrary.decode(lib.encoded())
+        XCTAssertEqual(back[p.id]?.settings.palette.options.antiAlias, true)
+        let old = try JSONDecoder().decode(PaletteStep.self, from: #"{"enabled":true,"options":{"colors":32,"mode":"bayer4"}}"#.data(using: .utf8)!)
+        XCTAssertFalse(old.options.antiAlias)
+    }
+
+    func testSummaryMentionsSmoothing() {
+        XCTAssertTrue(settings(antiAlias: true).summary.contains("anti-aliased"))
+        XCTAssertFalse(settings(antiAlias: false).summary.contains("anti-aliased"))
+    }
+}

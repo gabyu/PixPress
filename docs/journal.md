@@ -51,3 +51,9 @@
   The paper's method is greyscale and binary, so colour is done per channel on an even grid of levels.
   Speed: about 3.7 s for 1 megapixel at 50 iterations in a debug build (release is much faster): slow on big photos.
 - `docs/dither-sheet.png`: sample sheet of every mode on a synthetic gradient.
+
+## 2026-12-22: anti-alias for dither modes
+- Optional Gaussian smoothing after any dither mode (radius 0.3-4 px), alpha-aware, output full colour.
+  Presets store `antiAlias` and `smoothing`; older presets decode with it off.
+- Pipeline reports the resulting colour count; the Reduce palette panel shows it and the file size, live.
+- Mutation-checked the transparency test: breaking premultiplication makes it fail.

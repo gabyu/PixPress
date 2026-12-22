@@ -87,6 +87,12 @@ public struct PaletteOptions: Sendable, Equatable, Codable {
     public var angle: Float = 45
     /// Lattice-Boltzmann iteration cap: more is cleaner and slower.
     public var iterations = 120
+    /// Smooth the dithered result into full colour (no longer indexed, so files can be larger).
+    public var antiAlias = false
+    /// Smoothing strength: Gaussian sigma in pixels.
+    public var smoothing: Float = 1.0
+
+    public static let smoothingRange: ClosedRange<Float> = 0.3...4
 
     public init() {}
 
@@ -101,7 +107,7 @@ public struct PaletteOptions: Sendable, Equatable, Codable {
     }
 
     // Presets written before dither modes existed stored `dither` (0-1, Floyd–Steinberg level).
-    private enum CodingKeys: String, CodingKey { case colors, mode, amount, dotSize, angle, iterations, dither }
+    private enum CodingKeys: String, CodingKey { case colors, mode, amount, dotSize, angle, iterations, dither, antiAlias, smoothing }
 
     public init(from decoder: Decoder) throws {
         self.init()
@@ -117,6 +123,8 @@ public struct PaletteOptions: Sendable, Equatable, Codable {
         dotSize = max(Self.minDotSize, try c.decodeIfPresent(Int.self, forKey: .dotSize) ?? dotSize)
         angle = try c.decodeIfPresent(Float.self, forKey: .angle) ?? angle
         iterations = try c.decodeIfPresent(Int.self, forKey: .iterations) ?? iterations
+        antiAlias = try c.decodeIfPresent(Bool.self, forKey: .antiAlias) ?? false   // older presets: off
+        smoothing = try c.decodeIfPresent(Float.self, forKey: .smoothing) ?? smoothing
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -127,12 +135,15 @@ public struct PaletteOptions: Sendable, Equatable, Codable {
         try c.encode(dotSize, forKey: .dotSize)
         try c.encode(angle, forKey: .angle)
         try c.encode(iterations, forKey: .iterations)
+        try c.encode(antiAlias, forKey: .antiAlias)
+        try c.encode(smoothing, forKey: .smoothing)
     }
 
     var c: pix_palette_options {
         pix_palette_options(colors: Int32(colors), mode: mode.cValue, amount: amount,
                             dot_size: Int32(max(Self.minDotSize, dotSize)), angle: angle,
-                            iterations: Int32(iterations))
+                            iterations: Int32(iterations), anti_alias: antiAlias ? 1 : 0,
+                            smooth_radius: min(max(smoothing, Self.smoothingRange.lowerBound), Self.smoothingRange.upperBound))
     }
 }
 
@@ -151,6 +162,11 @@ extension PixCodecs {
     }
 
     public static var imagequantVersion: String { String(cString: pix_imagequant_version()) }
+
+    /// Distinct RGB values among pixels that are not fully transparent: the "colour count" of an image.
+    public static func countColors(_ image: RGBAImage) -> Int {
+        Int(image.pixels.withUnsafeBufferPointer { pix_count_colors($0.baseAddress, Int32(image.width), Int32(image.height)) })
+    }
 
     /// Threshold functions behind the ordered modes (0..<1), exposed for tests.
     public static func bayerThreshold(size: Int, x: Int, y: Int) -> Float {
