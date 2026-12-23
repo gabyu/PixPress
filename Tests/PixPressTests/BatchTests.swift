@@ -240,6 +240,7 @@ final class BatchTests: XCTestCase {
             let size = CGSize(width: 980, height: 480)
             let view = BatchView(batch: batch, settings: settings, store: store)
                 .frame(width: size.width, height: size.height).environment(\.colorScheme, .dark)
+                .environment(\.controlActiveState, .key)  // accent buttons are grey in an inactive window
             let out = FileManager.default.temporaryDirectory.appendingPathComponent(name)
             try SnapshotTests.render(view, size: size).write(to: out)
             print("SNAPSHOT \(out.path)")

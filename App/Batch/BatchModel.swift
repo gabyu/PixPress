@@ -68,7 +68,7 @@ final class BatchModel {
     @ObservationIgnored private let originals: URL
     @ObservationIgnored private let trash: @Sendable (URL) throws -> Void
 
-    nonisolated static func moveToTrash(_ url: URL) throws {
+    @Sendable nonisolated static func moveToTrash(_ url: URL) throws {
         try FileManager.default.trashItem(at: url, resultingItemURL: nil)
     }
 
