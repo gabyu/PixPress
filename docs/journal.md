@@ -111,3 +111,9 @@
 - Size figures: Gabriel's Unsplash demo photo (1,292,326 bytes, 1907×2857) through `Pipeline.run` at each codec's defaults:
   MozJPEG 619,120, JPEG XL 541,404, WebP 515,412, AVIF 323,706 bytes. Dither tiles: 560 px wide, 8 colors.
   The page's WebP images were encoded by PixPress too. The photo itself is not in the repo at full size.
+
+## 2026-12-23: Batch made simple
+- Gabriel found Batch complicated. Now: drop files (compressed at once), preset, optional output folder, "Replace
+  originals", Clear, Recompress. Removed: Start, the ⋯ menu, the editor's settings as a source, the sortable table.
+- Fixed on the way: "a.JPG" saved as "a.jpg" next to itself with "Replace the existing file" overwrote the original on
+  disks that ignore case. `FileNamer.isSameFile` compares the files, not their paths.

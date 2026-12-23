@@ -12,20 +12,26 @@ struct PixPressApp: App {
     @State private var mode = AppMode.editor
 
     init() {
+        let batch = BatchModel()
         // Wire plain objects, then hand them to State: reading a State here would make a new object each time.
         let editor = EditorModel(), settings = AppSettings(), presets = PresetStore(), watch = WatchModel()
         editor.outputSettings = { settings.output }
         watch.preset = { presets.library[$0] }
         watch.defaultOutput = { settings.output }
         watch.concurrency = { settings.batchConcurrency }
+        batch.configuration = { BatchRun(settings: settings, library: presets.library) }
+        batch.concurrency = { settings.batchConcurrency }
         AppDelegate.keepRunning = { watch.isActive }
         // The unit tests run inside the app: they must not touch the user's folders.
-        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil { watch.start() }
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
+            batch.removeLeftovers()
+            watch.start()
+        }
 
         _editor = State(initialValue: editor)
         _settings = State(initialValue: settings)
         _presets = State(initialValue: presets)
-        _batch = State(initialValue: BatchModel())
+        _batch = State(initialValue: batch)
         _watch = State(initialValue: watch)
         NSWindow.allowsAutomaticWindowTabbing = false
     }
@@ -65,7 +71,7 @@ struct PixPressApp: App {
         .windowResizability(.contentSize)
 
         Settings {
-            SettingsView(settings: settings, store: presets)
+            SettingsView(settings: settings)
                 .preferredColorScheme(.dark)
         }
     }
@@ -92,11 +98,8 @@ struct RootView: View {
             case .editor:
                 EditorView(model: editor, presets: presets)
             case .batch:
-                BatchView(batch: batch, settings: settings, store: presets, editor: editor) { url in
-                    editor.open(url)
-                    mode = .editor
-                }
-                .navigationTitle("Batch")
+                BatchView(batch: batch, settings: settings, store: presets)
+                    .navigationTitle("Batch")
             case .watch:
                 WatchView(watch: watch, store: presets, settings: settings)
                     .navigationTitle("Watch Folders")

@@ -77,27 +77,178 @@ final class BatchTests: XCTestCase {
         guard case .failed = bad else { return XCTFail("expected failure, got \(bad)") }
     }
 
+    // MARK: The list
+
+    private var run = BatchRun(settings: .init(encoder: .defaults(for: .webp)), output: OutputSettings())
+
+    /// "Trash" is a folder here, so the tests leave the real one alone.
     @MainActor
-    func testAddExpandsFoldersToImagesOnly() {
-        let batch = BatchModel()
+    private func makeBatch(failingTrash: Bool = false) throws -> BatchModel {
+        let trash = folder.appendingPathComponent(".trash")
+        try FileManager.default.createDirectory(at: trash, withIntermediateDirectories: true)
+        let batch = BatchModel(originals: folder.appendingPathComponent(".originals")) { url in
+            if failingTrash { throw CocoaError(.fileWriteNoPermission) }
+            try FileManager.default.moveItem(at: url, to: trash.appendingPathComponent(url.lastPathComponent))
+        }
+        batch.configuration = { self.run }
+        return batch
+    }
+
+    private func names(_ path: String = "") throws -> Set<String> {
+        Set(try FileManager.default.contentsOfDirectory(atPath: folder.appendingPathComponent(path).path)
+            .filter { !$0.hasPrefix(".") })
+    }
+
+    private func data(_ path: String) throws -> Data { try Data(contentsOf: folder.appendingPathComponent(path)) }
+
+    @MainActor
+    func testAddExpandsFoldersToImagesOnlyAndCompressesAtOnce() async throws {
+        let batch = try makeBatch()
         batch.add([folder])
         XCTAssertEqual(Set(batch.items.map(\.name)), ["a.jpg", "b.png"])
         batch.add([folder.appendingPathComponent("a.jpg")])
         XCTAssertEqual(batch.items.count, 2, "no duplicates")
+        try await Fixture.wait { !batch.isRunning }
+        XCTAssertEqual(batch.finishedCount, 2)
+        XCTAssertEqual(try names("Optimized"), ["a.webp"])
+        XCTAssertEqual(try names("sub/Optimized"), ["b.webp"])
+        XCTAssertFalse(batch.isOutdated)
+
+        batch.clear()
+        XCTAssertTrue(batch.items.isEmpty)
+        batch.add([folder])
+        XCTAssertEqual(Set(batch.items.map(\.name)), ["a.jpg", "b.png"], "our own output is not input")
+        try await Fixture.wait { !batch.isRunning }
     }
 
     @MainActor
-    func testBatchRunsToCompletion() async throws {
-        let batch = BatchModel()
-        batch.add([folder])
+    func testRecompressReplacesThePreviousResult() async throws {
+        run.output.destination = .sameFolder
+        let batch = try makeBatch()
+        batch.add([folder.appendingPathComponent("a.jpg")])
+        try await Fixture.wait { !batch.isRunning }
+        XCTAssertEqual(try names(), ["a.jpg", "a.webp", "sub"])
+
+        run.settings.encoder = .defaults(for: .avif)
+        XCTAssertTrue(batch.isOutdated)
+        batch.recompress()
+        try await Fixture.wait { !batch.isRunning }
+        XCTAssertEqual(try names(), ["a.jpg", "a.avif", "sub"])
+
+        batch.recompress()
+        try await Fixture.wait { !batch.isRunning }
+        XCTAssertEqual(try names(), ["a.jpg", "a.avif", "sub"], "no numbered copies")
+    }
+
+    @MainActor
+    func testReplaceOriginalThenRecompressFromTheUntouchedOriginal() async throws {
+        let original = try data("a.jpg")
+        run.output.destination = .sameFolder
+        run.replaceOriginals = true
+        let batch = try makeBatch()
+        batch.add([folder.appendingPathComponent("a.jpg")])
+        try await Fixture.wait { !batch.isRunning }
+        XCTAssertEqual(try names(), ["a.webp", "sub"], "a different name: the source is in the Trash")
+        XCTAssertEqual(try data(".trash/a.jpg"), original)
+
+        // Same name now: the result takes the original's place, and is made from the original, not from the WebP.
+        run.settings.encoder = .defaults(for: .mozjpeg)
+        for _ in 0..<2 {
+            batch.recompress()
+            try await Fixture.wait { !batch.isRunning }
+            XCTAssertEqual(try names(), ["a.jpg", "sub"])
+            let expected = try Pipeline.run(SourceImage.decodePixels(original, url: folder.appendingPathComponent("a.jpg")),
+                                            settings: run.settings, targetBytes: nil).data
+            XCTAssertEqual(try data("a.jpg"), expected)
+        }
+
+        // Option off again: the original comes back.
+        run.replaceOriginals = false
+        run.output.destination = .subfolder
+        batch.recompress()
+        try await Fixture.wait { !batch.isRunning }
+        XCTAssertEqual(try data("a.jpg"), original)
+        XCTAssertEqual(try names("Optimized"), ["a.jpg"])
+    }
+
+    @MainActor
+    func testReplaceNeverCostsAnotherFile() async throws {
+        run.output.destination = .sameFolder
+        run.output.conflict = .overwrite
+        run.replaceOriginals = true
+        try Data("precious".utf8).write(to: folder.appendingPathComponent("a.webp"))
+        let batch = try makeBatch()
+        batch.add([folder.appendingPathComponent("a.jpg")])
+        try await Fixture.wait { !batch.isRunning }
+        XCTAssertEqual(try data("a.webp"), Data("precious".utf8))
+        XCTAssertEqual(try names(), ["a.webp", "a 2.webp", "sub"])
+    }
+
+    @MainActor
+    func testOriginalStaysWhenItCannotBeTrashed() async throws {
+        let original = try data("a.jpg")
+        run.output.destination = .sameFolder
+        run.settings.encoder = .defaults(for: .mozjpeg)
+        run.replaceOriginals = true
+        let batch = try makeBatch(failingTrash: true)
+        batch.add([folder.appendingPathComponent("a.jpg")])
+        try await Fixture.wait { !batch.isRunning }
+        guard case .failed = batch.items[0].status else { return XCTFail("\(batch.items[0].status)") }
+        XCTAssertEqual(try data("a.jpg"), original)
+        XCTAssertEqual(try names(), ["a.jpg", "sub"])
+    }
+
+    func testUppercaseExtensionIsStillTheSource() throws {
+        let source = folder.appendingPathComponent("a.JPG")
+        try FileManager.default.moveItem(at: folder.appendingPathComponent("a.jpg"), to: source)
+        let original = try Data(contentsOf: source)
         var output = OutputSettings()
-        output.destination = .customFolder
-        output.customFolderPath = folder.appendingPathComponent("run").path
-        batch.start(settings: .init(encoder: .defaults(for: .mozjpeg)), presetName: nil, targetKB: nil,
-                    output: output, concurrency: 2)
-        for _ in 0..<200 where batch.isRunning { try await Task.sleep(for: .milliseconds(50)) }
-        XCTAssertFalse(batch.isRunning)
-        XCTAssertEqual(batch.finishedCount, 2)
-        XCTAssertEqual(batch.items.compactMap(\.outputURL).count, 2)
+        output.destination = .sameFolder
+        output.conflict = .overwrite
+        let status = BatchModel.process(job("a.JPG", settings: .init(encoder: .defaults(for: .mozjpeg)), output: output))
+        guard case .done = status else { return XCTFail("\(status)") }
+        XCTAssertEqual(try Data(contentsOf: source), original)
+    }
+
+    @MainActor
+    func testScreenOptionsDecideTheOutput() {
+        let settings = AppSettings()
+        let saved = (settings.output, settings.batchFolderPath, settings.batchReplacesOriginals, settings.batchPresetID)
+        defer {
+            (settings.output, settings.batchFolderPath, settings.batchReplacesOriginals, settings.batchPresetID) = saved
+        }
+        settings.output = OutputSettings()
+        settings.batchFolderPath = nil
+        settings.batchReplacesOriginals = false
+        XCTAssertEqual(settings.batchOutput.destination, .subfolder)
+        settings.batchReplacesOriginals = true
+        XCTAssertEqual(settings.batchOutput.destination, .sameFolder)
+        settings.batchFolderPath = "/tmp/out"
+        XCTAssertEqual(settings.batchOutput.destination, .customFolder)
+        XCTAssertEqual(settings.batchOutput.customFolderPath, "/tmp/out")
+
+        settings.batchPresetID = UUID()  // deleted
+        XCTAssertEqual(BatchRun(settings: settings, library: .starter)?.presetName, PresetLibrary.starter.presets[0].name)
+        XCTAssertNil(BatchRun(settings: settings, library: PresetLibrary()))
+    }
+
+    @MainActor
+    func testBatchSnapshots() async throws {
+        let settings = AppSettings(), store = PresetStore()
+        let batch = try makeBatch()
+        func snapshot(_ name: String) throws {
+            let size = CGSize(width: 980, height: 480)
+            let view = BatchView(batch: batch, settings: settings, store: store)
+                .frame(width: size.width, height: size.height).environment(\.colorScheme, .dark)
+            let out = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+            try SnapshotTests.render(view, size: size).write(to: out)
+            print("SNAPSHOT \(out.path)")
+        }
+        try snapshot("pixpress-batch-empty.png")
+        batch.add([folder, folder.appendingPathComponent("sub/notes.txt")])
+        try await Fixture.wait { !batch.isRunning }
+        try snapshot("pixpress-batch.png")
+        run.settings.encoder = .defaults(for: .avif)
+        try snapshot("pixpress-batch-outdated.png")
     }
 }

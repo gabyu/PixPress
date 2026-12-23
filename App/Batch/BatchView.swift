@@ -1,26 +1,19 @@
-import PixCodecs
+import AppKit
 import PixWorkflow
 import SwiftUI
 
-/// Batch mode: a queue of files processed with a preset into the output folder.
+/// Batch mode: drop files, they are compressed right away with the preset and options in the bar below.
 struct BatchView: View {
     @Bindable var batch: BatchModel
     @Bindable var settings: AppSettings
     @Bindable var store: PresetStore
-    @Bindable var editor: EditorModel
-    var openInEditor: (URL) -> Void
 
-    @State private var selection = Set<UUID>()
     @State private var dropTargeted = false
 
     var body: some View {
         VStack(spacing: 0) {
             ZStack {
-                if batch.items.isEmpty {
-                    emptyState
-                } else {
-                    table
-                }
+                if batch.items.isEmpty { emptyState } else { list }
                 if dropTargeted {
                     RoundedRectangle(cornerRadius: 10)
                         .strokeBorder(Theme.accent, style: StrokeStyle(lineWidth: 2, dash: [8, 5]))
@@ -39,6 +32,8 @@ struct BatchView: View {
         }
     }
 
+    private var preset: Preset? { settings.batchPreset(in: store.library) }
+
     private var emptyState: some View {
         VStack(spacing: 14) {
             Image(systemName: "square.stack.3d.up")
@@ -47,7 +42,8 @@ struct BatchView: View {
             Text("Drop images or folders here")
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(Theme.textPrimary)
-            Text("Every file is processed with the settings below and saved to your output folder.")
+            Text(preset.map { "They are compressed right away with “\($0.name)”." }
+                 ?? "Save a preset in the editor first: Batch uses it to compress your files.")
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.textSecondary)
             Button("Add Files…", action: batch.showAddPanel)
@@ -57,140 +53,146 @@ struct BatchView: View {
         }
     }
 
-    private var table: some View {
-        Table(batch.items, selection: $selection) {
-            TableColumn("File") { item in
-                Text(item.name).lineLimit(1).truncationMode(.middle).help(item.url.path)
+    private var list: some View {
+        ScrollView {
+            LazyVStack(spacing: 0) {
+                ForEach(batch.items) { BatchRow(item: $0) }
             }
-            .width(min: 180, ideal: 280)
-            TableColumn("Original") { item in
-                Text(Format.bytes(item.originalSize)).monospacedDigit().foregroundStyle(.secondary)
-            }
-            .width(80)
-            TableColumn("Result") { item in
-                Text(item.outputSize.map(Format.bytes) ?? "—").monospacedDigit()
-            }
-            .width(80)
-            TableColumn("Saved") { item in
-                if let out = item.outputSize, item.originalSize > 0 {
-                    let change = Double(out - item.originalSize) / Double(item.originalSize)
-                    Text(change < 0 ? "−\(Int((-change * 100).rounded()))%" : "+\(Int((change * 100).rounded()))%")
-                        .monospacedDigit()
-                        .foregroundStyle(change < 0 ? Theme.ok : Theme.fail)
-                } else {
-                    Text("")
-                }
-            }
-            .width(60)
-            TableColumn("Status") { item in StatusCell(status: item.status) }
-                .width(min: 120, ideal: 200)
+            .padding(.vertical, 6)
         }
-        .contextMenu(forSelectionType: UUID.self) { ids in
-            let chosen = batch.items.filter { ids.contains($0.id) }
-            Button("Reveal Output in Finder") {
-                NSWorkspace.shared.activateFileViewerSelecting(chosen.compactMap(\.outputURL))
-            }
-            .disabled(chosen.allSatisfy { $0.outputURL == nil })
-            Button("Reveal Original in Finder") {
-                NSWorkspace.shared.activateFileViewerSelecting(chosen.map(\.url))
-            }
-            if chosen.count == 1, let item = chosen.first {
-                Button("Open in Editor") { openInEditor(item.url) }
-            }
-            Divider()
-            Button("Remove from Queue") { batch.remove(ids) }
-        } primaryAction: { ids in
-            if let id = ids.first, let item = batch.items.first(where: { $0.id == id }) { openInEditor(item.url) }
-        }
-        .onDeleteCommand { batch.remove(selection); selection = [] }
     }
 
+    // MARK: Bar
+
     private var controls: some View {
-        HStack(spacing: 12) {
-            Picker("Settings", selection: $settings.batchPresetID) {
-                Text("Editor: \(editor.inspected.settings.summary)").tag(UUID?.none)
-                Divider()
+        HStack(spacing: 16) {
+            Picker("Preset", selection: Binding(get: { preset?.id }, set: { settings.batchPresetID = $0 })) {
+                if preset == nil { Text("No presets").tag(UUID?.none) }
                 ForEach(store.library.presets) { Text($0.name).tag(UUID?.some($0.id)) }
             }
-            .frame(maxWidth: 320)
+            .frame(width: 230)
+            .disabled(preset == nil)
 
-            SettingsLink {
-                Label(destinationText, systemImage: "folder")
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+            HStack(spacing: 4) {
+                Button(action: chooseFolder) {
+                    Label(folderText, systemImage: "folder").lineLimit(1).truncationMode(.middle)
+                }
+                .help(settings.batchFolderPath ?? "Choose a folder to use instead of the default output location")
+                if settings.batchFolderPath != nil {
+                    Button { settings.batchFolderPath = nil } label: { Image(systemName: "xmark.circle.fill") }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(Theme.textSecondary)
+                        .help("Back to the default output location")
+                        .accessibilityLabel("Remove output folder")
+                }
             }
-            .buttonStyle(.borderless)
-            .help("Change the output folder and file names")
-            .frame(maxWidth: 260, alignment: .leading)
+            .frame(maxWidth: 220, alignment: .leading)
 
-            Spacer()
+            Toggle("Replace originals", isOn: $settings.batchReplacesOriginals)
+                .toggleStyle(.checkbox)
+                .tint(Theme.accent)
+                .fixedSize()
+                .help("Each original goes to the Trash once its compressed file is saved")
+
+            Spacer(minLength: 0)
 
             if !batch.items.isEmpty {
                 Text(progressText)
                     .font(.system(size: 11.5))
                     .monospacedDigit()
+                    .lineLimit(1)
                     .foregroundStyle(Theme.textSecondary)
             }
-            Menu {
-                Button("Add Files…", action: batch.showAddPanel)
-                Button("Retry Failed and Skipped", action: batch.requeueFailed)
-                Divider()
-                Button("Clear Finished", action: batch.clearFinished)
-                Button("Remove All") { batch.remove(Set(batch.items.map(\.id))) }
-            } label: {
-                Image(systemName: "ellipsis.circle")
-            }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .fixedSize()
-
-            if batch.isRunning {
-                Button("Stop", action: batch.stop)
-            } else {
-                Button("Start") { start() }
-                    .buttonStyle(.borderedProminent)
-                    .tint(Theme.accent)
-                    .disabled(batch.pendingCount == 0)
-                    .keyboardShortcut(.return, modifiers: .command)
-            }
+            Button("Clear", action: batch.clear)
+                .disabled(batch.items.isEmpty || batch.isRunning)
+                .help("Empty the list; files on disk are not touched")
+            mainButton
         }
-        .controlSize(.regular)
         .padding(.horizontal, 12)
         .frame(height: 44)
         .background(Theme.panel)
         .overlay(alignment: .top) { Rectangle().fill(Color.black.opacity(0.6)).frame(height: 1) }
     }
 
-    private var destinationText: String {
-        let o = settings.output
-        switch o.destination {
-        case .sameFolder: return "Next to originals · \(o.template)"
-        case .subfolder: return "“\(o.subfolderName)” subfolder · \(o.template)"
-        case .customFolder: return "\((o.customFolderPath as NSString).abbreviatingWithTildeInPath) · \(o.template)"
+    /// Stands out when the files on disk no longer match the chosen settings.
+    @ViewBuilder private var mainButton: some View {
+        if batch.isRunning {
+            Button("Stop", action: batch.stop)
+        } else if batch.isOutdated, preset != nil {
+            Button("Recompress", action: batch.recompress)
+                .buttonStyle(.borderedProminent)
+                .tint(Theme.accent)
+                .keyboardShortcut(.return, modifiers: .command)
+        } else {
+            Button("Recompress", action: batch.recompress)
+                .disabled(batch.items.isEmpty || preset == nil)
+                .keyboardShortcut(.return, modifiers: .command)
+        }
+    }
+
+    private var folderText: String {
+        let output = settings.batchOutput
+        switch output.destination {
+        case .sameFolder: return "Same folder"
+        case .subfolder: return "“\(output.subfolderName)” subfolder"
+        case .customFolder: return (output.customFolderPath as NSString).lastPathComponent
         }
     }
 
     private var progressText: String {
-        var text = "\(batch.finishedCount) of \(batch.items.count) done"
-        if batch.savedBytes > 0 { text += " · saved \(Format.bytes(batch.savedBytes))" }
-        return text
+        if batch.isRunning { return "\(batch.finishedCount) of \(batch.items.count)" }
+        return batch.savedBytes > 0 ? "Saved \(Format.bytes(batch.savedBytes))" : ""
     }
 
-    private func start() {
-        if let id = settings.batchPresetID, let preset = store.library[id] {
-            batch.start(settings: preset.settings, presetName: preset.name, targetKB: preset.targetSizeKB,
-                        output: settings.output, concurrency: settings.batchConcurrency)
-        } else {
-            let editor = editor.inspected  // the side being edited when two versions are compared
-            var s = editor.settings
-            // Exact sizes come from the editor's image; for other images keep proportions instead.
-            if s.resize.enabled, s.resize.mode == .exact {
-                s.resize.mode = .fitWithin
-            }
-            batch.start(settings: s, presetName: editor.isModified ? nil : editor.activePreset?.name,
-                        targetKB: nil, output: settings.output, concurrency: settings.batchConcurrency)
-        }
+    private func chooseFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.prompt = "Choose"
+        if panel.runModal() == .OK, let url = panel.url { settings.batchFolderPath = url.path }
     }
+}
+
+/// One file: name, sizes, saving, state. Double-click shows the result in Finder.
+private struct BatchRow: View {
+    let item: BatchItem
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(item.name)
+                .foregroundStyle(Theme.textPrimary)
+                .help(item.url.path)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Text(item.outputSize.map { "\(Format.bytes(item.originalSize)) → \(Format.bytes($0))" }
+                 ?? Format.bytes(item.originalSize))
+                .monospacedDigit()
+                .foregroundStyle(Theme.textSecondary)
+                .frame(width: 150, alignment: .trailing)
+            Text(change.map { $0 <= 0 ? "−\(-$0)%" : "+\($0)%" } ?? "")
+                .monospacedDigit()
+                .foregroundStyle((change ?? 0) <= 0 ? Theme.ok : Theme.fail)
+                .frame(width: 50, alignment: .trailing)
+            StatusCell(status: item.status)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .font(.system(size: 12))
+        .lineLimit(1)
+        .truncationMode(.middle)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 7)
+        .overlay(alignment: .bottom) { Rectangle().fill(Theme.hairline).frame(height: 1) }
+        .contentShape(Rectangle())
+        .onTapGesture(count: 2, perform: reveal)
+        .contextMenu { Button("Show in Finder", action: reveal) }
+    }
+
+    private var change: Int? {
+        guard let out = item.outputSize, item.originalSize > 0 else { return nil }
+        return Int((Double(out - item.originalSize) / Double(item.originalSize) * 100).rounded())
+    }
+
+    private func reveal() { NSWorkspace.shared.activateFileViewerSelecting([item.outputURL ?? item.url]) }
 }
 
 struct StatusCell: View {

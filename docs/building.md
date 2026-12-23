@@ -27,7 +27,7 @@ Or open `PixPress.xcodeproj` in Xcode after `xcodegen generate` and press Run.
 | `App/Components/` | Theme, shared controls, codec check window |
 | `App/Workflow/` | Presets store and manager, settings window, app settings |
 | `App/Watch/` | Watched folders: loop, file events, view |
-| `App/Batch/` | Batch queue model and view |
+| `App/Batch/` | Batch list model and view |
 | `Packages/PixCodecs/Sources/PixWorkflow/` | Presets, file naming, output paths, encode pipeline (no UI, tested) |
 | `Tests/PixPressTests/` | App tests: batch processing on disk |
 | `Packages/PixCodecs/` | Swift package: C shim + Swift API over the codecs |
