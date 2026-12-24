@@ -40,8 +40,12 @@ Runs locally as a Mac app; no server.
 - Only one Rust staticlib may be linked (two would duplicate Rust std): add Rust code to native/pix-rust.
   libimagequant stays on the C 2.x line.
 - libwebp2 has no tags: pinned by commit; it needs C++20 (`cxxLanguageStandard` in Package.swift).
-- Output never overwrites the source file, whatever the conflict setting (FileNamer.resolve).
-- Batch with the editor's settings turns an exact resize into fit-within, so other images keep proportions.
+- Output never overwrites the source file, whatever the conflict setting (FileNamer.resolve), except Batch with
+  "Replace originals": the original goes to the Trash (never deleted) after the new file is written.
+- Batch is deliberately minimal (Gabriel's request): drop = compress at once; preset, folder override, replace originals,
+  Clear, Recompress. No Start button, no editor settings, no queue menu. Presets hold no output folder: the override is on
+  top of Settings > Output. Recompress reads the originals and replaces its own earlier output (`BatchItem.lastOutput`);
+  trashed originals are read from copies in Application Support/PixPress/Originals, wiped by Clear and at launch.
 - AV1: libaom encodes, dav1d decodes.
 - Dithering lives in `CPixCodecs/palette.c`. libimagequant picks the palette and does Floyd–Steinberg;
   other modes remap in C. Ordered/random/halftone mix the pixel's two palette colours along the line
@@ -89,9 +93,9 @@ without Gabriel's go-ahead. Never force-push.
 Sparkle's private signing key: login keychain, service "https://sparkle-project.org", account "com.gabyu.PixPress".
 Never export it into the repo. Notarization credentials, when added, stay in the keychain too (RESTORE.md).
 
-## Status (2026-12-22)
+## Status (2026-12-24)
 - Steps 1-4 done, plus automatic updates (Sparkle), tested from one ad hoc build to the next.
-- 0.1.0 is released unsigned, for a few of Gabriel's contacts. A public release waits for a Developer ID certificate.
+- 0.2.0 (simple Batch) follows 0.1.0; both are unsigned, for a few of Gabriel's contacts. A public release waits for a Developer ID certificate.
 - Never checked by hand in the live app by Claude: pointer shapes, watch folder sheet, About and update windows.
 
 README.md is the public presentation page (its images are in docs/readme, its size figures are real encodes: re-measure

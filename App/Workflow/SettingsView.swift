@@ -6,14 +6,13 @@ import SwiftUI
 /// PixPress ▸ Settings (⌘,).
 struct SettingsView: View {
     @Bindable var settings: AppSettings
-    @Bindable var store: PresetStore
 
     var body: some View {
         TabView {
             Form { OutputFields(output: $settings.output) }
                 .formStyle(.grouped)
                 .tabItem { Label("Output", systemImage: "folder") }
-            BatchSettingsView(settings: settings, store: store)
+            BatchSettingsView(settings: settings)
                 .tabItem { Label("Batch", systemImage: "square.stack.3d.up") }
             UpdateSettingsView()
                 .tabItem { Label("Updates", systemImage: "arrow.triangle.2.circlepath") }
@@ -59,7 +58,9 @@ struct OutputFields: View {
                 Picker("If the file exists", selection: $output.conflict) {
                     ForEach(OutputSettings.Conflict.allCases) { Text($0.label).tag($0) }
                 }
-                Text("PixPress never replaces the original image, whatever this is set to.")
+                Text(isDefault
+                     ? "The original image is never replaced, unless “Replace originals” is on in Batch."
+                     : "PixPress never replaces the original image, whatever this is set to.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -101,15 +102,10 @@ private struct TokenButtons: View {
 
 private struct BatchSettingsView: View {
     @Bindable var settings: AppSettings
-    @Bindable var store: PresetStore
 
     var body: some View {
         Form {
-            Section("Batch queue") {
-                Picker("Settings", selection: $settings.batchPresetID) {
-                    Text("Editor's current settings").tag(UUID?.none)
-                    ForEach(store.library.presets) { Text($0.name).tag(UUID?.some($0.id)) }
-                }
+            Section("Batch") {
                 Stepper("Files at once: \(settings.batchConcurrency)", value: $settings.batchConcurrency,
                         in: 1...max(1, ProcessInfo.processInfo.activeProcessorCount))
                 Text("AVIF and JPEG XL already use several cores per file; 2 to 4 at once is usually fastest.")

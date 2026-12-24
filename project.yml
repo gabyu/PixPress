@@ -43,8 +43,8 @@ targets:
       base:
         PRODUCT_NAME: PixPress
         PRODUCT_BUNDLE_IDENTIFIER: com.gabyu.PixPress
-        MARKETING_VERSION: "0.1.0"
-        CURRENT_PROJECT_VERSION: "1"
+        MARKETING_VERSION: "0.2.0"
+        CURRENT_PROJECT_VERSION: "2"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: PixPress
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.graphics-design

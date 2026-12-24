@@ -126,14 +126,15 @@ public enum FileNamer {
     }
 
     /// Final URL for an output file, applying the destination and conflict rules.
-    /// Never returns the source file itself: that always gets a numbered name.
-    public static func resolve(source: URL?, settings: OutputSettings, fileName: String,
+    /// Never returns the source file itself (that always gets a numbered name), unless `replacingSource`: then
+    /// the source gets no special treatment, and `fileExists` says which files may be replaced.
+    public static func resolve(source: URL?, settings: OutputSettings, fileName: String, replacingSource: Bool = false,
                                fileExists: (URL) -> Bool = { FileManager.default.fileExists(atPath: $0.path) })
         -> Resolution
     {
         let folder = outputFolder(for: source, settings: settings)
         let url = folder.appendingPathComponent(fileName)
-        let isSource = source.map { $0.standardizedFileURL == url.standardizedFileURL } ?? false
+        let isSource = !replacingSource && (source.map { isSameFile($0, url) } ?? false)
         guard fileExists(url) || isSource else { return .write(url) }
         switch settings.conflict {
         case .overwrite where !isSource: return .write(url)
@@ -150,6 +151,13 @@ public enum FileNamer {
                 n += 1
             }
         }
+    }
+
+    /// Also true for "a.JPG" and "a.jpg" on a disk that ignores case, where they are one file.
+    public static func isSameFile(_ a: URL, _ b: URL) -> Bool {
+        if a.standardizedFileURL == b.standardizedFileURL { return true }
+        var x = stat(), y = stat()
+        return stat(a.path, &x) == 0 && stat(b.path, &y) == 0 && x.st_dev == y.st_dev && x.st_ino == y.st_ino
     }
 
     public static func outputFolder(for source: URL?, settings: OutputSettings) -> URL {

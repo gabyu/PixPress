@@ -25,6 +25,10 @@ How to use the editor, presets, batch and watched folders. For an overview, see 
   arrive (also those added while PixPress was closed); images already there are left alone unless you choose
   "Optimize Images Already There" in the ⋯ menu. Files still being copied wait until they are complete, and
   images made by PixPress are never used as input. It runs while PixPress is open, even with its window closed.
-- Batch (⌥⌘2): drop files or folders, pick a preset or the editor's settings, press Start (⌘↩).
+- Batch (⌥⌘2): pick a preset, drop files or folders: they are compressed right away.
+  The folder button sends the results to a folder of your choice instead of the default output location (Settings);
+  the × next to it goes back. "Replace originals" moves each original to the Trash once its new file is saved; with no
+  folder chosen, the new file takes the original's place. After changing the preset or an option, press Recompress (⌘↩):
+  it starts again from the originals and replaces the earlier results. Clear empties the list, not your disk.
 - File names: tokens `{name} {ext} {codec} {preset} {width} {height} {quality} {date} {time} {n}`.
-  PixPress never overwrites the original image.
+  PixPress never overwrites the original image, unless "Replace originals" is on in Batch.

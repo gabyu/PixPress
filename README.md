@@ -39,10 +39,10 @@ One photo, 1907 × 2857 pixels, each format at its default settings:
 - **The encoders that make Squoosh great.** MozJPEG, WebP, AVIF, JPEG XL, OxiPNG, QOI and the experimental WebP 2, with the same options and defaults. Resizing is there too.
 - **Target size.** Need it under 300 KB? Say so, and PixPress finds the highest quality that fits.
 - **Presets.** Save a setup you like, then rename, group, reorder, import and export your collection.
-- **Batch.** Drop in files or whole folders, pick a preset, press Start.
+- **Batch.** Drop in files or whole folders, and they are compressed right away with the preset you picked. Changed your mind? Recompress.
 - **Watched folders.** Choose a folder and a preset. While PixPress is open, new images are optimized as they arrive.
 - **Your names, your folder.** Set a default output folder and name files with templates such as `{name}-{codec}-{width}w`.
-- **Safe with your originals.** PixPress never overwrites the source image, and your images never leave your Mac.
+- **Safe with your originals.** PixPress leaves the source image alone unless you ask Batch to replace it, and then it goes to the Trash. Also, your images never leave your Mac.
 - **Automatic updates.** New versions install from inside the app.
 
 ### Can't decide? Compare two versions
