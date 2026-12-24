@@ -93,9 +93,9 @@ without Gabriel's go-ahead. Never force-push.
 Sparkle's private signing key: login keychain, service "https://sparkle-project.org", account "com.gabyu.PixPress".
 Never export it into the repo. Notarization credentials, when added, stay in the keychain too (RESTORE.md).
 
-## Status (2026-12-22)
+## Status (2026-12-24)
 - Steps 1-4 done, plus automatic updates (Sparkle), tested from one ad hoc build to the next.
-- 0.1.0 is released unsigned, for a few of Gabriel's contacts. A public release waits for a Developer ID certificate.
+- 0.2.0 (simple Batch) follows 0.1.0; both are unsigned, for a few of Gabriel's contacts. A public release waits for a Developer ID certificate.
 - Never checked by hand in the live app by Claude: pointer shapes, watch folder sheet, About and update windows.
 
 README.md is the public presentation page (its images are in docs/readme, its size figures are real encodes: re-measure
