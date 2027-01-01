@@ -18,6 +18,13 @@ How to use the editor, presets, batch and watched folders. For an overview, see 
   clustered dots (dot size 3 px and up, any angle); Lattice-Boltzmann is a slow, edge-keeping method
   that dithers each channel on an even grid (colors → levels² per channel: 8, 27, 64, 125, 216).
   Sliders: error strength or spread, dot size and angle, iterations. Everything updates the live preview.
+- GIF: "Transparency" keeps the see-through areas; turn it off to fill them with a background color. GIF has no
+  partial transparency, so soft edges are blended onto the edge color: pick the color of the page behind the image.
+  "Transparent below" decides how faint a pixel must be to disappear. GIF holds 256 colors at most.
+- Animated GIF, WebP and PNG files keep every frame, with timing and loops, when exported as GIF or WebP; turn on
+  "First frame only" for a still. Every other format keeps the first frame only, and the inspector says so. The
+  preview plays both sides in step; the button at the bottom pauses it. In Batch, "Replace originals" refuses to
+  swap an animation for a still picture.
 - Presets: the menu at the top of the inspector applies a preset; the ⋯ button saves the
   current setup as a new preset, updates or reverts the active one, or opens Manage Presets (⇧⌘P).
   A dot means the settings changed since the preset was applied.

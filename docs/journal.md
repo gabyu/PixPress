@@ -117,3 +117,9 @@
   originals", Clear, Recompress. Removed: Start, the ⋯ menu, the editor's settings as a source, the sortable table.
 - Fixed on the way: "a.JPG" saved as "a.jpg" next to itself with "Replace the existing file" overwrote the original on
   disks that ignore case. `FileNamer.isSameFile` compares the files, not their paths.
+
+## 2027-01-01: GIF export and animations
+- GIF export with optional transparency and a matte color. Animated GIF, WebP and APNG files keep their frames as GIF or
+  WebP; before this, every animated file was silently exported as its first frame.
+- The GIF writer was checked against Pillow, gifsicle and ffmpeg: exact pixels up to 256 colors, including frames that
+  turn pixels transparent again.

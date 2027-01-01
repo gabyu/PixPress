@@ -51,6 +51,7 @@ public enum ImageCodec: String, CaseIterable, Sendable, Identifiable, Codable {
     case jxl
     case wp2
     case oxipng
+    case gif
     case qoi
 
     public var id: String { rawValue }
@@ -63,6 +64,7 @@ public enum ImageCodec: String, CaseIterable, Sendable, Identifiable, Codable {
         case .jxl: "JPEG XL"
         case .wp2: "WebP v2"
         case .oxipng: "OxiPNG"
+        case .gif: "GIF"
         case .qoi: "QOI"
         }
     }
@@ -75,6 +77,7 @@ public enum ImageCodec: String, CaseIterable, Sendable, Identifiable, Codable {
         case .jxl: "jxl"
         case .wp2: "wp2"
         case .oxipng: "png"
+        case .gif: "gif"
         case .qoi: "qoi"
         }
     }
@@ -96,6 +99,8 @@ public enum ImageCodec: String, CaseIterable, Sendable, Identifiable, Codable {
             return "libwebp2 (experimental)"
         case .oxipng:
             return "oxipng 10.2.1"
+        case .gif:
+            return "PixPress GIF writer, libimagequant \(PixCodecs.imagequantVersion)"
         case .qoi:
             return "qoi (phoboslab)"
         }
@@ -271,6 +276,7 @@ public enum EncoderSettings: Sendable, Equatable, Codable {
     case jxl(JXLOptions)
     case wp2(WP2Options)
     case oxipng(OxiPNGOptions)
+    case gif(GIFOptions)
     case qoi
 
     public var codec: ImageCodec {
@@ -281,6 +287,7 @@ public enum EncoderSettings: Sendable, Equatable, Codable {
         case .jxl: .jxl
         case .wp2: .wp2
         case .oxipng: .oxipng
+        case .gif: .gif
         case .qoi: .qoi
         }
     }
@@ -293,6 +300,7 @@ public enum EncoderSettings: Sendable, Equatable, Codable {
         case .jxl: .jxl(.init())
         case .wp2: .wp2(.init())
         case .oxipng: .oxipng(.init())
+        case .gif: .gif(.init())
         case .qoi: .qoi
         }
     }
@@ -303,6 +311,8 @@ public enum EncoderSettings: Sendable, Equatable, Codable {
 public enum PixCodecs {
     public static func encode(_ image: RGBAImage, settings: EncoderSettings) throws -> Data {
         let codec = settings.codec
+        var image = image
+        if case .gif(let o) = settings { image = flatten(image, options: o) }
         return try image.pixels.withUnsafeBufferPointer { px -> Data in
             let rgba = px.baseAddress
             let w = Int32(image.width), h = Int32(image.height)
@@ -326,6 +336,8 @@ public enum PixCodecs {
                 rc = pix_wp2_encode(rgba, w, h, &c, &out)
             case .oxipng(let o):
                 rc = pix_oxipng_encode(rgba, w, h, Int32(o.level), o.interlace, &out)
+            case .gif:
+                rc = pix_gif_encode(rgba, w, h, &out)
             case .qoi:
                 rc = pix_qoi_encode(rgba, w, h, &out)
             }
@@ -337,7 +349,7 @@ public enum PixCodecs {
         }
     }
 
-    /// Decode with the codec's own library. PNG and other formats are decoded by
+    /// Decode with the codec's own library. PNG, GIF and other formats are decoded by
     /// the app through ImageIO; this covers the formats ImageIO lacks or decodes differently.
     public static func decode(_ data: Data, as codec: ImageCodec) throws -> RGBAImage {
         try data.withUnsafeBytes { raw -> RGBAImage in
@@ -351,7 +363,7 @@ public enum PixCodecs {
             case .jxl: rc = pix_jxl_decode(bytes, data.count, &img)
             case .qoi: rc = pix_qoi_decode(bytes, data.count, &img)
             case .wp2: rc = pix_wp2_decode(bytes, data.count, &img)
-            case .oxipng: throw PixCodecError.decodeUnsupported(codec)
+            case .oxipng, .gif: throw PixCodecError.decodeUnsupported(codec)
             }
             guard rc == Int32(PIX_OK), let px = img.rgba else {
                 throw PixCodecError(code: rc, codec: codec)
@@ -411,7 +423,7 @@ extension PixCodecs {
         do {
             let data = try encode(image, settings: .defaults(for: codec))
             var roundTrip: Bool?
-            if codec != .oxipng {
+            if codec != .oxipng, codec != .gif {
                 let back = try decode(data, as: codec)
                 roundTrip = back.width == image.width && back.height == image.height
             }

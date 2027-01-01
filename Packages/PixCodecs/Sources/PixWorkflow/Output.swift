@@ -99,7 +99,7 @@ public enum FileNamer {
             "{preset}": c.presetName ?? "custom",
             "{width}": String(c.width),
             "{height}": String(c.height),
-            "{quality}": c.quality.map(String.init) ?? "lossless",
+            "{quality}": c.quality.map(String.init) ?? (c.codec == .gif ? "palette" : "lossless"),
             "{date}": date.string(from: c.date),
             "{time}": time.string(from: c.date),
             "{n}": String(format: "%03d", c.index),

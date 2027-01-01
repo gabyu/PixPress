@@ -2,7 +2,7 @@ import Foundation
 
 extension EncoderSettings {
     /// The main quality knob (0-100) for codecs that have one in lossy mode.
-    /// `nil` for lossless settings, OxiPNG and QOI, where target size does not apply.
+    /// `nil` for lossless settings, OxiPNG, GIF and QOI, where target size does not apply.
     public var quality: Int? {
         get {
             switch self {
@@ -11,7 +11,7 @@ extension EncoderSettings {
             case .avif(let o): o.lossless ? nil : o.quality
             case .jxl(let o): o.quality >= 100 ? nil : Int(o.quality.rounded())
             case .wp2(let o): o.quality >= 100 ? nil : Int(o.quality.rounded())
-            case .oxipng, .qoi: nil
+            case .oxipng, .gif, .qoi: nil
             }
         }
     }

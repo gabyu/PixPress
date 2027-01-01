@@ -37,6 +37,7 @@ One photo, 1907 × 2857 pixels, each format at its default settings:
 ## What's inside
 
 - **The encoders that make Squoosh great.** MozJPEG, WebP, AVIF, JPEG XL, OxiPNG, QOI and the experimental WebP 2, with the same options and defaults. Resizing is there too.
+- **GIF, moving or not.** Export GIF with or without transparency. Animated GIF, WebP and PNG files stay animated when you save them as GIF or WebP.
 - **Target size.** Need it under 300 KB? Say so, and PixPress finds the highest quality that fits.
 - **Presets.** Save a setup you like, then rename, group, reorder, import and export your collection.
 - **Batch.** Drop in files or whole folders, and they are compressed right away with the preset you picked. Changed your mind? Recompress.

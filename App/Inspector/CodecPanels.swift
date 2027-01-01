@@ -1,3 +1,4 @@
+import AppKit
 import PixCodecs
 import SwiftUI
 
@@ -210,6 +211,47 @@ struct OxiPNGPanel: View {
                   help: "Higher tries more compression strategies. Lossless at every level.")
         ToggleRow(title: "Interlace", isOn: $o.interlace,
                   help: "Progressive loading, usually a larger file.")
+    }
+}
+
+struct GIFPanel: View {
+    @Binding var o: GIFOptions
+
+    var body: some View {
+        ToggleRow(title: "Transparency", isOn: $o.transparency,
+                  help: "Off: transparent areas are filled with the background color.")
+        HStack {
+            Text(o.transparency ? "Edge color" : "Background color")
+                .font(.system(size: 11.5)).foregroundStyle(Theme.textSecondary)
+            Spacer()
+            ColorPicker("", selection: $o.matte.color, supportsOpacity: false).labelsHidden()
+        }
+        .help("GIF has no partial transparency: soft edges and shadows are blended onto this color. "
+              + "Pick the color of the page the image will sit on.")
+        if o.transparency {
+            SliderRow(title: "Transparent below", value: $o.cutoff.double, range: 1...100,
+                      format: { "\(Int($0.rounded()))% opacity" },
+                      help: "Lower keeps more of soft shadows, blended onto the edge color.")
+        }
+        Text("GIF holds 256 colors at most. Use Reduce palette for fewer colors or dithering.")
+            .font(.system(size: 11))
+            .foregroundStyle(Theme.textSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+extension Binding where Value == RGBColor {
+    var color: Binding<Color> {
+        Binding<Color>(
+            get: {
+                let c = wrappedValue
+                return Color(.sRGB, red: Double(c.red) / 255, green: Double(c.green) / 255, blue: Double(c.blue) / 255)
+            },
+            set: { new in
+                guard let c = NSColor(new).usingColorSpace(.sRGB) else { return }
+                func byte(_ v: CGFloat) -> UInt8 { UInt8((min(max(v, 0), 1) * 255).rounded()) }
+                wrappedValue = RGBColor(red: byte(c.redComponent), green: byte(c.greenComponent), blue: byte(c.blueComponent))
+            })
     }
 }
 

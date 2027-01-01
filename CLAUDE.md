@@ -46,6 +46,12 @@ Runs locally as a Mac app; no server.
   Clear, Recompress. No Start button, no editor settings, no queue menu. Presets hold no output folder: the override is on
   top of Settings > Output. Recompress reads the originals and replaces its own earlier output (`BatchItem.lastOutput`);
   trashed originals are read from copies in Application Support/PixPress/Originals, wiped by Clear and at launch.
+- GIF and animated WebP: `CPixCodecs/animation.c`. The GIF writer is ours (LZW, changed rectangles, libimagequant for
+  more than 256 colors); WebP uses libwebpmux. Frames are streamed through `AnimatedImage`, never all in memory.
+  `Pipeline.run(_:animation:…)` is the entry. GIF flattens alpha onto `GIFOptions.matte` before the palette step, and
+  compares frames before dithering (`PreparedFrame.reference`) so still areas do not shimmer.
+  `FrameReader` (App/Engine/Animation.swift) reads animated GIF, WebP and APNG; HEIC and TIFF pages are not animations.
+  Only GIF and WebP keep frames (`ImageCodec.supportsAnimation`). Batch refuses to replace an animation with a still.
 - AV1: libaom encodes, dav1d decodes.
 - Dithering lives in `CPixCodecs/palette.c`. libimagequant picks the palette and does Floyd–Steinberg;
   other modes remap in C. Ordered/random/halftone mix the pixel's two palette colours along the line

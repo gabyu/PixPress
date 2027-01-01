@@ -44,6 +44,7 @@ struct InspectorView: View {
             }
             .labelsHidden()
             .pickerStyle(.menu)
+            if let frames = model.frameCount { AnimationRow(model: model, frames: frames) }
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -59,6 +60,7 @@ struct InspectorView: View {
         case .jxl: JXLPanel(o: binding(EncoderSettings.jxl) { if case .jxl(let o) = $0 { return o }; return nil })
         case .wp2: WP2Panel(o: binding(EncoderSettings.wp2) { if case .wp2(let o) = $0 { return o }; return nil })
         case .oxipng: OxiPNGPanel(o: binding(EncoderSettings.oxipng) { if case .oxipng(let o) = $0 { return o }; return nil })
+        case .gif: GIFPanel(o: binding(EncoderSettings.gif) { if case .gif(let o) = $0 { return o }; return nil })
         case .qoi: QOIPanel()
         }
     }
@@ -81,6 +83,26 @@ extension AVIFOptions: DefaultInitializable {}
 extension JXLOptions: DefaultInitializable {}
 extension OxiPNGOptions: DefaultInitializable {}
 extension WP2Options: DefaultInitializable {}
+extension GIFOptions: DefaultInitializable {}
+
+/// Shown for an animated image: says what the chosen format does with its frames.
+private struct AnimationRow: View {
+    @Bindable var model: EditorModel
+    let frames: Int
+
+    var body: some View {
+        if model.codec.supportsAnimation {
+            ToggleRow(title: "First frame only", isOn: $model.settings.firstFrameOnly,
+                      help: "Off: all \(frames) frames are kept, with their timing.")
+        } else {
+            Label("\(model.codec.displayName) keeps only the first of \(frames) frames. Choose GIF or WebP to keep "
+                  + "the animation.", systemImage: "exclamationmark.triangle")
+                .font(.system(size: 11))
+                .foregroundStyle(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
 
 private struct ResizePanel: View {
     @Bindable var model: EditorModel

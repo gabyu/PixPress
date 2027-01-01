@@ -253,37 +253,45 @@ void pix_webp_default_options(pix_webp_options *o) {
   o->use_sharp_yuv = false;
 }
 
+// `config` is a WebPConfig (void * keeps libwebp out of the public header).
+int pix_webp_config(const pix_webp_options *o, void *out) {
+  WebPConfig *config = out;
+  if (!WebPConfigInit(config)) return PIX_ERR_CODEC;
+  config->quality = o->quality;
+  config->method = o->method;
+  config->sns_strength = o->sns_strength;
+  config->filter_strength = o->filter_strength;
+  config->filter_sharpness = o->filter_sharpness;
+  config->filter_type = o->filter_type;
+  config->partitions = o->partitions;
+  config->segments = o->segments;
+  config->pass = o->pass;
+  config->preprocessing = o->preprocessing;
+  config->autofilter = o->autofilter;
+  config->partition_limit = o->partition_limit;
+  config->alpha_compression = o->alpha_compression;
+  config->alpha_filtering = o->alpha_filtering;
+  config->alpha_quality = o->alpha_quality;
+  config->lossless = o->lossless;
+  config->exact = o->exact;
+  config->image_hint = (WebPImageHint)o->image_hint;
+  config->target_size = o->target_size;
+  config->target_PSNR = o->target_psnr;
+  config->near_lossless = o->near_lossless;
+  config->use_sharp_yuv = o->use_sharp_yuv;
+  config->thread_level = 1;
+  if (!WebPValidateConfig(config)) return PIX_ERR_ARGS;
+  return PIX_OK;
+}
+
 int pix_webp_encode(const uint8_t *rgba, int width, int height,
                     const pix_webp_options *o, pix_buffer *out) {
   if (!valid_rgba_args(rgba, width, height, out) || !o) return PIX_ERR_ARGS;
   if (width > WEBP_MAX_DIMENSION || height > WEBP_MAX_DIMENSION) return PIX_ERR_ARGS;
 
   WebPConfig config;
-  if (!WebPConfigInit(&config)) return PIX_ERR_CODEC;
-  config.quality = o->quality;
-  config.method = o->method;
-  config.sns_strength = o->sns_strength;
-  config.filter_strength = o->filter_strength;
-  config.filter_sharpness = o->filter_sharpness;
-  config.filter_type = o->filter_type;
-  config.partitions = o->partitions;
-  config.segments = o->segments;
-  config.pass = o->pass;
-  config.preprocessing = o->preprocessing;
-  config.autofilter = o->autofilter;
-  config.partition_limit = o->partition_limit;
-  config.alpha_compression = o->alpha_compression;
-  config.alpha_filtering = o->alpha_filtering;
-  config.alpha_quality = o->alpha_quality;
-  config.lossless = o->lossless;
-  config.exact = o->exact;
-  config.image_hint = (WebPImageHint)o->image_hint;
-  config.target_size = o->target_size;
-  config.target_PSNR = o->target_psnr;
-  config.near_lossless = o->near_lossless;
-  config.use_sharp_yuv = o->use_sharp_yuv;
-  config.thread_level = 1;
-  if (!WebPValidateConfig(&config)) return PIX_ERR_ARGS;
+  const int configured = pix_webp_config(o, &config);
+  if (configured != PIX_OK) return configured;
 
   WebPPicture pic;
   if (!WebPPictureInit(&pic)) return PIX_ERR_CODEC;

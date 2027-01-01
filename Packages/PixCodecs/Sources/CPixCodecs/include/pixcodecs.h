@@ -95,6 +95,7 @@ void pix_webp_default_options(pix_webp_options *options);
 int pix_webp_encode(const uint8_t *rgba, int width, int height,
                     const pix_webp_options *options, pix_buffer *out);
 int pix_webp_decode(const uint8_t *data, size_t size, pix_image *out);
+int pix_webp_config(const pix_webp_options *options, void *webp_config);  // fills a WebPConfig
 int pix_webp_version(void);    // 0xMMmmpp
 
 // ------------------------------------------------------------------ AVIF
@@ -230,6 +231,30 @@ void pix_palette_default_options(pix_palette_options *options);
 // (width*height*4 bytes). Returns 0 on success.
 int pix_palette_reduce(const uint8_t *rgba, int width, int height,
                        const pix_palette_options *options, uint8_t *out_rgba);
+
+// ------------------------------------------------------------------ GIF and animation
+
+// Make alpha on/off for GIF. Pixels below `threshold` (0-255) become fully transparent when `keep_transparency`;
+// all others are blended onto the matte colour and made opaque.
+void pix_flatten_alpha(const uint8_t *rgba, size_t count, bool keep_transparency, int threshold,
+                       uint8_t r, uint8_t g, uint8_t b, uint8_t *out);
+
+// Still GIF. Images with more colours than GIF can hold (256) are reduced without dithering.
+int pix_gif_encode(const uint8_t *rgba, int width, int height, pix_buffer *out);
+
+// Animated GIF, one frame at a time. `plays` 0 = forever. `reference` (may be NULL) is the frame before palette
+// reduction: a pixel is stored again only when its reference colour changed, so dithering does not shimmer.
+typedef struct pix_gif pix_gif;
+pix_gif *pix_gif_begin(int width, int height, int plays);
+int pix_gif_add(pix_gif *gif, const uint8_t *rgba, const uint8_t *reference, int delay_ms);
+int pix_gif_finish(pix_gif *gif, pix_buffer *out);
+void pix_gif_free(pix_gif *gif);
+
+typedef struct pix_webp_anim pix_webp_anim;
+pix_webp_anim *pix_webp_anim_begin(int width, int height, int plays, const pix_webp_options *options);
+int pix_webp_anim_add(pix_webp_anim *anim, const uint8_t *rgba, int delay_ms);
+int pix_webp_anim_finish(pix_webp_anim *anim, pix_buffer *out);
+void pix_webp_anim_free(pix_webp_anim *anim);
 
 // Threshold functions behind the ordered modes, exposed for tests. Each returns a value in [0, 1).
 float pix_bayer_threshold(int size, int x, int y);                        // size 2, 4 or 8

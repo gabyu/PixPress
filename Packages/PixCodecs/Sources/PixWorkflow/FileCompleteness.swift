@@ -3,13 +3,14 @@ import Foundation
 /// Tells a cut-off image file (stalled download, copy in progress) from a whole one by its structure.
 /// Needed because ImageIO decodes the first part of such files without any error or status.
 public enum FileCompleteness {
-    /// false only when the format says there should be more bytes. Formats not listed here (GIF, TIFF, raw
+    /// false only when the format says there should be more bytes. Formats not listed here (TIFF, raw
     /// JPEG XL, WebP v2) return true: their decoders refuse partial files.
     public static func isComplete(_ data: Data) -> Bool {
         data.withUnsafeBytes { raw in
             let b = Bytes(raw)
             if b.starts(with: [0xFF, 0xD8]) { return jpeg(b) }
             if b.starts(with: [0x89, 0x50, 0x4E, 0x47]) { return png(b) }
+            if b.starts(with: Array("GIF8".utf8)) { return gif(b) }
             if b.starts(with: Array("RIFF".utf8)) { return b.count >= 12 && 8 + b.le32(4) <= b.count }
             if b.starts(with: Array("BM".utf8)) { return b.count >= 6 && b.le32(2) <= b.count }
             if b.starts(with: Array("qoif".utf8)) {
@@ -55,6 +56,37 @@ public enum FileCompleteness {
             i = end
         }
         return false
+    }
+
+    /// Walk the blocks: a cut-off animation still decodes, with fewer frames. Some old files lack the end marker,
+    /// so ending exactly after an image is fine too.
+    private static func gif(_ b: Bytes) -> Bool {
+        func tableSize(_ flags: UInt8) -> Int { flags & 0x80 != 0 ? 3 << (Int(flags & 7) + 1) : 0 }
+        /// Index after a chain of sub-blocks, nil when it runs past the end.
+        func skipBlocks(_ start: Int) -> Int? {
+            var i = start
+            while i < b.count {
+                if b[i] == 0 { return i + 1 }
+                i += 1 + Int(b[i])
+            }
+            return nil
+        }
+        guard b.count >= 13 else { return false }
+        var i = 13 + tableSize(b[10]), images = 0
+        while i < b.count {
+            let next: Int?
+            switch b[i] {
+            case 0x21: next = skipBlocks(i + 2)
+            case 0x2C:
+                guard i + 10 < b.count else { return false }
+                next = skipBlocks(i + 10 + tableSize(b[i + 9]) + 1)
+                images += 1
+            default: return images > 0  // the end marker, or data after the last image
+            }
+            guard let next else { return false }
+            i = next
+        }
+        return i == b.count && images > 0
     }
 
     /// HEIC, AVIF and JPEG XL containers: every box must fit in the file.

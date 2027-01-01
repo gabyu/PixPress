@@ -71,12 +71,25 @@ public struct ProcessSettings: Equatable, Codable, Sendable {
     public var resize = ResizeOptions()
     public var palette = PaletteStep()
     public var encoder = EncoderSettings.defaults(for: .webp)
+    /// Export only the first frame of an animated source.
+    public var firstFrameOnly = false
     public init() {}
     public init(encoder: EncoderSettings) { self.encoder = encoder }
 
+    /// An animated source stays animated with these settings.
+    public var keepsAnimation: Bool { encoder.codec.supportsAnimation && !firstFrameOnly }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        resize = try c.decode(ResizeOptions.self, forKey: .resize)
+        palette = try c.decode(PaletteStep.self, forKey: .palette)
+        encoder = try c.decode(EncoderSettings.self, forKey: .encoder)
+        firstFrameOnly = try c.decodeIfPresent(Bool.self, forKey: .firstFrameOnly) ?? false  // newer than some presets
+    }
+
     /// One-line description, e.g. "WebP q75 · fit 1920×1080 · 64 colors".
     public var summary: String {
-        var parts = [encoder.codec.displayName + (encoder.quality.map { " q\($0)" } ?? " lossless")]
+        var parts = [encoder.codec.displayName + (encoder.quality.map { " q\($0)" } ?? (encoder.codec == .gif ? "" : " lossless"))]
         if resize.enabled {
             switch resize.mode {
             case .exact: parts.append("\(resize.width)×\(resize.height)")
@@ -108,11 +121,50 @@ public enum Pipeline {
                                     premultiply: options.premultiplyAlpha, linearRGB: options.linearRGB)
     }
 
+    /// Resize, and for GIF make transparency on/off, so that dithering sees the edges as they will be.
+    static func shape(_ source: RGBAImage, settings: ProcessSettings) throws -> RGBAImage {
+        let resized = try resize(source, to: settings.resize)
+        guard case .gif(let options) = settings.encoder else { return resized }
+        return PixCodecs.flatten(resized, options: options)
+    }
+
     /// Resize, then reduce the palette: the pixels handed to the encoder.
     public static func prepare(_ source: RGBAImage, settings: ProcessSettings) throws -> RGBAImage {
-        let resized = try resize(source, to: settings.resize)
+        let resized = try shape(source, settings: settings)
         guard settings.palette.enabled else { return resized }
         return try PixCodecs.reducePalette(resized, options: settings.palette.options)
+    }
+
+    /// Like `run`, but a source with an animation stays animated when the settings allow it.
+    public static func run(_ source: RGBAImage, animation: AnimatedImage?, settings: ProcessSettings,
+                           targetBytes: Int? = nil) throws -> Output {
+        guard let animation, settings.keepsAnimation else {
+            return try run(source, settings: settings, targetBytes: targetBytes)
+        }
+        var palette = settings.palette.options
+        // Animated GIF needs one of its 256 table entries to say "unchanged".
+        if settings.encoder.codec == .gif { palette.colors = min(palette.colors, 255) }
+        func encode(_ encoder: EncoderSettings) throws -> Data {
+            try PixCodecs.encodeAnimation(animation, settings: encoder) { frame in
+                let shaped = try shape(frame, settings: settings)
+                guard settings.palette.enabled else { return .init(image: shaped) }
+                return .init(image: try PixCodecs.reducePalette(shaped, options: palette), reference: shaped)
+            }
+        }
+        let size = settings.resize.targetSize(forWidth: source.width, height: source.height)
+            ?? (source.width, source.height)
+        guard let targetBytes, settings.encoder.supportsTargetSize else {
+            return Output(data: try encode(settings.encoder), width: size.0, height: size.1, settings: settings,
+                          fitsTarget: true)
+        }
+        let outcome = try QualitySearch.best(targetBytes: targetBytes) { q in
+            var s = settings
+            s.encoder = settings.encoder.withQuality(q)
+            let data = try encode(s.encoder)
+            return ((s, data), data.count)
+        }
+        return Output(data: outcome.output.1, width: size.0, height: size.1, settings: outcome.output.0,
+                      fitsTarget: outcome.fits)
     }
 
     /// Encode with `settings`; with `targetBytes`, search the highest quality that fits first.

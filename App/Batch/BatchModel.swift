@@ -209,11 +209,12 @@ final class BatchModel {
     }
 
     enum JobError: LocalizedError {
-        case incomplete, originalGone, trash(String)
+        case incomplete, originalGone, animated(ImageCodec), trash(String)
         var errorDescription: String? {
             switch self {
             case .incomplete: "The file is incomplete"
             case .originalGone: "The original is no longer available; it is in the Trash"
+            case .animated(let codec): "Original kept: \(codec.displayName) would lose its animation. Use GIF or WebP"
             case .trash(let why): "Original kept, it could not be moved to the Trash: \(why)"
             }
         }
@@ -235,7 +236,12 @@ final class BatchModel {
             if let expected = job.watched,
                FileSignature(url: job.url) != expected || !FileCompleteness.isComplete(data) { throw JobError.incomplete }
             let pixels = try SourceImage.decodePixels(data, url: job.url)
-            let out = try Pipeline.run(pixels, settings: job.settings, targetBytes: job.targetBytes)
+            let animation = FrameReader.animation(in: data)
+            // Nobody is asked here, so never trade a whole animation for one picture.
+            if job.replaceOriginal, animation != nil, !job.settings.encoder.codec.supportsAnimation {
+                throw JobError.animated(job.settings.encoder.codec)
+            }
+            let out = try Pipeline.run(pixels, animation: animation, settings: job.settings, targetBytes: job.targetBytes)
             let context = NamingContext(
                 originalName: job.url.deletingPathExtension().lastPathComponent,
                 originalExtension: job.url.pathExtension.lowercased(),

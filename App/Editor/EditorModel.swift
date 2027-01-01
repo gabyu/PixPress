@@ -28,7 +28,9 @@ final class EditorModel {
 
     // MARK: Encode state
 
-    private(set) var result: EncodeResult?
+    private(set) var result: EncodeResult? {
+        didSet { if result?.player == nil { playedFrame = nil } }
+    }
     private(set) var isEncoding = false
     private(set) var isLoading = false
     /// Size of the last encode made by the settings (not by a size fit): the left end of the target bar.
@@ -83,9 +85,11 @@ final class EditorModel {
     private func dropImage() {
         encodeTask?.cancel()
         fitTask?.cancel()
+        playTask?.cancel()
         isFittingSize = false
         isEncoding = false
         source = nil
+        originalFrame = nil
         result = nil
         referenceBytes = nil
         targetMessage = nil
@@ -98,6 +102,59 @@ final class EditorModel {
         settings.resize.height = image.height
         applyingFit = false
         scheduleEncode(delay: .zero)
+    }
+
+    // MARK: Playing an animation
+
+    /// Number of frames in the open file, or nil for a still image.
+    var frameCount: Int? { source?.animation?.frameCount }
+    /// On the main model only: it plays the original and both sides together, in step.
+    var isPlaying = true
+    private(set) var frameIndex = 0
+    /// The frames on screen now; nil = show the still pictures.
+    private(set) var originalFrame: CGImage?
+    private(set) var playedFrame: CGImage?
+    @ObservationIgnored private var playTask: Task<Void, Never>?
+
+    private func startPlaying() {
+        playTask?.cancel()
+        frameIndex = 0
+        isPlaying = true
+        guard let player = source?.player, player.duration > 0 else { return }
+        playTask = Task { [weak self] in
+            let clock = ContinuousClock()
+            var index = 0
+            var shown: [ObjectIdentifier?] = []
+            while !Task.isCancelled {
+                let started = clock.now
+                guard let sides = self.map({ [$0.result?.player, $0.compare?.result?.player] }) else { return }
+                let identity = sides.map { $0.map(ObjectIdentifier.init) }
+                let playing = self?.isPlaying ?? false
+                // Paused: only a new encode changes what is on screen.
+                if playing || identity != shown {
+                    // The file may hold other frames than the original (WebP merges identical ones): go by time.
+                    let time = player.start(of: index), frame = index
+                    let images = await Task.detached(priority: .userInitiated) {
+                        FrameSet(original: player.image(frame), sides: sides.map { $0?.image($0!.index(at: time)) })
+                    }.value
+                    if Task.isCancelled { return }
+                    guard let self else { return }
+                    frameIndex = frame
+                    originalFrame = images.original
+                    if result?.player === sides[0] { playedFrame = images.sides[0] }
+                    if compare?.result?.player === sides[1] { compare?.playedFrame = images.sides[1] }
+                    shown = identity
+                }
+                let hold = playing ? player.end(of: index) - player.start(of: index) : 100
+                try? await Task.sleep(until: started + .milliseconds(hold), clock: clock)
+                if self?.isPlaying == true { index = (index + 1) % player.delays.count }
+            }
+        }
+    }
+
+    private struct FrameSet: @unchecked Sendable {
+        let original: CGImage?
+        let sides: [CGImage?]
     }
 
     // MARK: Target size
@@ -184,6 +241,7 @@ final class EditorModel {
                 if file.cgImage == nil { fitRequest += 1 }
                 adopt(image)
                 compare?.adopt(image)
+                startPlaying()
             case .failure(let error):
                 incoming = nil
                 isEncoding = false
@@ -217,9 +275,9 @@ final class EditorModel {
         encodeTask = Task {
             if delay > .zero { try? await Task.sleep(for: delay) }
             if Task.isCancelled { return }
-            let outcome = await Task.detached(priority: .userInitiated) {
-                Result { try Processing.run(source.rgba, settings: settings) }
-            }.value
+            let outcome = await inBackground {
+                try Processing.run(source.rgba, animation: source.animation, settings: settings)
+            }
             if Task.isCancelled { return }
             isEncoding = false
             switch outcome {
@@ -253,9 +311,9 @@ final class EditorModel {
         isEncoding = true
         targetMessage = nil
         fitTask = Task {
-            let outcome = await Task.detached(priority: .userInitiated) {
-                Result { try Processing.run(source.rgba, settings: settings, targetBytes: target) }
-            }.value
+            let outcome = await inBackground {
+                try Processing.run(source.rgba, animation: source.animation, settings: settings, targetBytes: target)
+            }
             if Task.isCancelled { return }
             isFittingSize = false
             isEncoding = false

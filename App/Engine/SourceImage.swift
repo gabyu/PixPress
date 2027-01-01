@@ -27,6 +27,10 @@ struct SourceImage: @unchecked Sendable {
     let formatName: String
     let rgba: RGBAImage
     let cgImage: CGImage
+    /// Set for an animated GIF, WebP or PNG. `rgba` and `cgImage` are its first frame.
+    var animation: AnimatedImage?
+    /// Plays it in the preview.
+    var player: FrameReader?
 
     var width: Int { rgba.width }
     var height: Int { rgba.height }
@@ -69,8 +73,10 @@ struct SourceImage: @unchecked Sendable {
         }
         let ext = url.pathExtension.lowercased()
         let format = UTType(filenameExtension: ext)?.preferredFilenameExtension?.uppercased() ?? ext.uppercased()
+        let animation = FrameReader.animation(in: data)
         return SourceImage(url: url, name: url.lastPathComponent, fileSize: data.count, formatName: format,
-                           rgba: rgba, cgImage: display)
+                           rgba: rgba, cgImage: display, animation: animation,
+                           player: animation == nil ? nil : FrameReader(data))
     }
 
     enum LoadError: LocalizedError {

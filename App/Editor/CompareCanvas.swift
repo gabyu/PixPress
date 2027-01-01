@@ -38,7 +38,7 @@ struct CompareCanvas: View {
                 if let left = model.compare {
                     encodedSide(left, from: 0, to: splitX, shown: shown, center: center, canvas: size)
                 } else {
-                    imageLayer(image.cgImage, shown: shown, center: center, canvas: size)
+                    imageLayer(model.originalFrame ?? image.cgImage, shown: shown, center: center, canvas: size)
                         .mask(alignment: .leading) { Rectangle().frame(width: splitX) }
                 }
                 encodedSide(model, from: splitX, to: size.width, shown: shown, center: center, canvas: size)
@@ -56,6 +56,11 @@ struct CompareCanvas: View {
                     )
 
                 sideLabels(width: size.width)
+
+                if let count = model.frameCount {
+                    PlaybackPill(isPlaying: $model.isPlaying, frame: model.frameIndex, count: count)
+                        .position(x: size.width / 2, y: size.height - 26)
+                }
             }
             .frame(width: size.width, height: size.height)
             .clipped()
@@ -88,7 +93,7 @@ struct CompareCanvas: View {
     private func encodedSide(_ side: EditorModel, from x0: CGFloat, to x1: CGFloat,
                              shown: CGSize, center: CGPoint, canvas: CGSize) -> some View {
         let width = max(0, x1 - x0)
-        if let preview = side.result?.preview {
+        if let preview = side.playedFrame ?? side.result?.preview {
             imageLayer(preview, shown: shown, center: center, canvas: canvas)
                 .mask(alignment: .leading) { Rectangle().frame(width: width).offset(x: x0) }
         } else {
@@ -239,6 +244,29 @@ private extension View {
             }
             .onChange(of: pointer) { pointer.cursor.set() }
         }
+    }
+}
+
+/// Play/pause and the frame counter, shown for animated images.
+private struct PlaybackPill: View {
+    @Binding var isPlaying: Bool
+    let frame: Int
+    let count: Int
+
+    var body: some View {
+        Button { isPlaying.toggle() } label: {
+            HStack(spacing: 7) {
+                Image(systemName: isPlaying ? "pause.fill" : "play.fill").font(.system(size: 10))
+                Text("\(frame + 1) / \(count)").font(.system(size: 11, weight: .medium)).monospacedDigit()
+            }
+            .foregroundStyle(Theme.textPrimary)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .background(.black.opacity(0.7), in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(isPlaying ? "Pause animation" : "Play animation")
+        .help("\(count) frames")
     }
 }
 
