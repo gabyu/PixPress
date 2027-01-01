@@ -238,13 +238,14 @@ static int write_pending(pix_gif *g, const uint32_t *next) {
 
   // A GIF frame can only add pixels. To make one transparent again, this frame has to be wiped after it was shown,
   // so its rectangle must cover every pixel that the next frame needs gone.
-  int wipe = 0;
+  int wipe = 0, see_through = 0;
   int box[4] = {w, h, -1, -1};
   for (int y = 0; y < h; y++) {
     for (int x = 0; x < w; x++) {
       const size_t i = (size_t)y * w + x;
       const int gone = next && g->target[i] && !next[i];
       wipe |= gone;
+      see_through |= !g->target[i];
       if (gone || g->target[i] != g->canvas[i]) grow(box, x, y);
     }
   }
@@ -261,7 +262,8 @@ static int write_pending(pix_gif *g, const uint32_t *next) {
       if (g->target[i] && g->target[i] != g->canvas[i]) memcpy(g->draw + 4 * drawn++, g->pixels + i * 4, 4);
     }
   }
-  const int holes = drawn < area;
+  // Also flag frames that are see-through only outside their rectangle: ImageIO shows them on black otherwise.
+  const int holes = drawn < area || see_through;
   for (size_t i = 0; i < drawn; i++) g->draw[i * 4 + 3] = 255;
 
   const int max = holes ? 255 : 256;
@@ -305,7 +307,7 @@ static int write_pending(pix_gif *g, const uint32_t *next) {
     }
   }
   if (use_global) { table = &g->global; bits = g->global_bits; }
-  const int transparent = table->count;  // first unused slot, only referenced when there are holes
+  const int transparent = table->count;  // first unused slot, kept free when there are holes
 
   size_t d = 0, k = 0;
   for (int y = box[1]; y <= box[3]; y++) {

@@ -1,5 +1,6 @@
 import AppKit
 import PixCodecs
+import struct PixCodecs.RGBColor  // AppKit brings in QuickDraw's RGBColor too
 import SwiftUI
 
 // Option panels for each encoder. Labels, grouping and ranges follow Squoosh's UI
@@ -249,7 +250,7 @@ extension Binding where Value == RGBColor {
             },
             set: { new in
                 guard let c = NSColor(new).usingColorSpace(.sRGB) else { return }
-                func byte(_ v: CGFloat) -> UInt8 { UInt8((min(max(v, 0), 1) * 255).rounded()) }
+                func byte(_ v: CGFloat) -> UInt8 { UInt8((Swift.min(Swift.max(v, 0), 1) * 255).rounded()) }
                 wrappedValue = RGBColor(red: byte(c.redComponent), green: byte(c.greenComponent), blue: byte(c.blueComponent))
             })
     }

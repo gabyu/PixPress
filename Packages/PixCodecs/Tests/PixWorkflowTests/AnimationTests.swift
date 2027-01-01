@@ -37,6 +37,14 @@ final class AnimationTests: XCTestCase {
         }
     }
 
+    /// ImageIO calls a frame opaque, black background included, unless a frame up to it sets the transparency flag.
+    func testSeeThroughGIFFramesSayTheyAreTransparent() throws {
+        let settings = ProcessSettings(encoder: .defaults(for: .gif))
+        let data = [UInt8](try Pipeline.run(Self.frame(0), animation: animation, settings: settings).data)
+        let controls = data.indices.filter { data[$0...].starts(with: [0x21, 0xF9, 0x04]) }
+        XCTAssertEqual(controls.map { data[$0 + 3] & 1 }, [1, 1, 1, 1])
+    }
+
     func testAnimationIsResizedAndFitsATarget() throws {
         var s = ProcessSettings(encoder: .defaults(for: .webp))
         s.resize.enabled = true
